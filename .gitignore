@@ -1,0 +1,23 @@
+**/target/
+.idea
+*.iml
+*.class
+*Test.java
+**/test/
+
+# ===== 编辑器 =====
+.vscode/
+*.iws
+*.ipr
+
+# ===== 日志 =====
+*.log
+logs/
+*.log.*
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+
+# ===== 含真实密码的本地配置（仓库里放 application-dev-example.yml 模板）=====
+application-dev.yml
