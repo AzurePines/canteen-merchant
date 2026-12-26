@@ -1,8 +1,11 @@
 package com.canteen.service.impl;
 
+import com.canteen.constant.MessageConstant;
+import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.entity.OrderDetail;
 import com.canteen.entity.Orders;
+import com.canteen.exception.OrderBusinessException;
 import com.canteen.mapper.OrderDetailMapper;
 import com.canteen.mapper.OrderMapper;
 import com.canteen.result.PageResult;
@@ -13,6 +16,7 @@ import com.github.pagehelper.PageHelper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,8 +26,11 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -104,5 +111,71 @@ class OrderServiceImplTest {
         assertEquals(2, result.getConfirmed());
         assertEquals(5, result.getDeliveryInProgress());
         verify(orderMapper, times(3)).countByMap(anyMap());
+    }
+
+    @Test
+    void confirm_shouldChangeStatusToConfirmed() {
+        Orders db = new Orders();
+        db.setId(10L);
+        db.setStatus(Orders.TO_BE_CONFIRMED);
+        when(orderMapper.getById(10L)).thenReturn(db);
+        OrdersConfirmDTO dto = new OrdersConfirmDTO();
+        dto.setId(10L);
+
+        orderService.confirm(dto);
+
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).update(captor.capture());
+        assertEquals(10L, captor.getValue().getId());
+        assertEquals(Orders.CONFIRMED, captor.getValue().getStatus());
+    }
+
+    @Test
+    void confirm_shouldRejectWhenStatusIsNotToBeConfirmed() {
+        Orders db = new Orders();
+        db.setId(10L);
+        db.setStatus(Orders.PENDING_PAYMENT);
+        when(orderMapper.getById(10L)).thenReturn(db);
+        OrdersConfirmDTO dto = new OrdersConfirmDTO();
+        dto.setId(10L);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.confirm(dto));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
+        verify(orderMapper, never()).update(any());
+    }
+
+    @Test
+    void delivery_shouldRejectWhenOrderNotFound() {
+        when(orderMapper.getById(11L)).thenReturn(null);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.delivery(11L));
+
+        assertEquals(MessageConstant.ORDER_NOT_FOUND, ex.getMessage());
+        verify(orderMapper, never()).update(any());
+    }
+
+    @Test
+    void deliveryAndComplete_shouldMoveStatusForward() {
+        Orders confirmed = new Orders();
+        confirmed.setId(12L);
+        confirmed.setStatus(Orders.CONFIRMED);
+        when(orderMapper.getById(12L)).thenReturn(confirmed);
+
+        orderService.delivery(12L);
+
+        Orders delivering = new Orders();
+        delivering.setId(12L);
+        delivering.setStatus(Orders.DELIVERY_IN_PROGRESS);
+        when(orderMapper.getById(12L)).thenReturn(delivering);
+
+        orderService.complete(12L);
+
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper, times(2)).update(captor.capture());
+        assertEquals(Orders.DELIVERY_IN_PROGRESS, captor.getAllValues().get(0).getStatus());
+        Orders completed = captor.getAllValues().get(1);
+        assertEquals(Orders.COMPLETED, completed.getStatus());
+        assertNotNull(completed.getDeliveryTime());
     }
 }
