@@ -1,9 +1,11 @@
 package com.canteen.service;
 
+import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.dto.OrdersPaymentDTO;
 import com.canteen.dto.OrdersSubmitDTO;
 import com.canteen.result.PageResult;
 import com.canteen.vo.OrderPaymentVO;
+import com.canteen.vo.OrderStatisticsVO;
 import com.canteen.vo.OrderSubmitVO;
 import com.canteen.vo.OrderVO;
 
@@ -61,4 +63,17 @@ public interface OrderService {
      * @param id
      */
     void reminder(Long id);
+
+    /**
+     * 管理端订单条件分页查询
+     * @param ordersPageQueryDTO
+     * @return
+     */
+    PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO);
+
+    /**
+     * 统计各个状态的订单数量
+     * @return
+     */
+    OrderStatisticsVO statistics();
 }

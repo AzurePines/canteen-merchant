@@ -20,6 +20,7 @@ import com.canteen.service.OrderService;
 import com.canteen.service.ShoppingCartService;
 import com.canteen.utils.WeChatPayUtil;
 import com.canteen.vo.OrderPaymentVO;
+import com.canteen.vo.OrderStatisticsVO;
 import com.canteen.vo.OrderSubmitVO;
 import com.canteen.vo.OrderVO;
 import com.canteen.websocket.WebSocketServer;
@@ -216,6 +217,59 @@ public class OrderServiceImpl implements OrderService {
             }
         }
         return new PageResult(page.getTotal(), list);
+    }
+
+    /**
+     * 管理端订单条件分页查询
+     *
+     * @param ordersPageQueryDTO
+     * @return
+     */
+    @Override
+    public PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
+        PageHelper.startPage(ordersPageQueryDTO.getPage(), ordersPageQueryDTO.getPageSize());
+        Page<Orders> page = orderMapper.pageQuery(ordersPageQueryDTO);
+
+        List<OrderVO> list = new ArrayList<>();
+        if (page != null && page.getTotal() > 0) {
+            for (Orders orders : page) {
+                OrderVO orderVO = new OrderVO();
+                BeanUtils.copyProperties(orders, orderVO);
+                List<OrderDetail> orderDetails = orderDetailMapper.getById(orders.getId());
+                orderVO.setOrderDetailList(orderDetails);
+                // 拼接成“菜品名*数量;”的格式，方便列表页直接展示
+                StringBuilder orderDishes = new StringBuilder();
+                if (orderDetails != null) {
+                    for (OrderDetail detail : orderDetails) {
+                        orderDishes.append(detail.getName()).append("*").append(detail.getNumber()).append(";");
+                    }
+                }
+                orderVO.setOrderDishes(orderDishes.toString());
+                list.add(orderVO);
+            }
+        }
+        return new PageResult(page == null ? 0 : page.getTotal(), list);
+    }
+
+    /**
+     * 统计各个状态的订单数量
+     *
+     * @return
+     */
+    @Override
+    public OrderStatisticsVO statistics() {
+        OrderStatisticsVO orderStatisticsVO = new OrderStatisticsVO();
+        orderStatisticsVO.setToBeConfirmed(countByStatus(Orders.TO_BE_CONFIRMED));
+        orderStatisticsVO.setConfirmed(countByStatus(Orders.CONFIRMED));
+        orderStatisticsVO.setDeliveryInProgress(countByStatus(Orders.DELIVERY_IN_PROGRESS));
+        return orderStatisticsVO;
+    }
+
+    private Integer countByStatus(Integer status) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("status", status);
+        Integer count = orderMapper.countByMap(map);
+        return count == null ? 0 : count;
     }
 
     /**
