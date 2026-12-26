@@ -10,6 +10,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.sql.SQLIntegrityConstraintViolationException;
 
@@ -88,6 +89,15 @@ public class GlobalExceptionHandler {
                 .orElse("参数校验失败");
         log.warn("参数校验失败：{}", message);
         return Result.error(message);
+    }
+
+    /**
+     * 上传文件超过spring限制时给出明确提示
+     */
+    @ExceptionHandler
+    public Result exceptionHandler(MaxUploadSizeExceededException ex){
+        log.warn("上传文件超过大小限制：{}", ex.getMessage());
+        return Result.error("上传文件不能超过5MB");
     }
 
     /**
