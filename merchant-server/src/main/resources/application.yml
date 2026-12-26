@@ -28,7 +28,7 @@ mybatis:
 logging:
   level:
     com:
-      sky:
+      canteen:
         mapper: debug
         service: info
         controller: info
