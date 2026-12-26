@@ -1,11 +1,13 @@
 package com.canteen.mapper;
 
 import com.github.pagehelper.Page;
+import com.canteen.dto.DailyOrderStatDTO;
 import com.canteen.dto.GoodsSalesDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.entity.Orders;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.springframework.core.annotation.Order;
 
@@ -79,4 +81,15 @@ public interface OrderMapper {
      * @return
      */
     List<GoodsSalesDTO> getSalesTop10(LocalDateTime begin, LocalDateTime end);
+
+    /**
+     * 按天聚合订单总数、有效订单数与营业额
+     * @param begin 开始时间（含）
+     * @param end 结束时间（不含）
+     * @param completedStatus 已完成状态值
+     * @return 每天一条聚合记录
+     */
+    List<DailyOrderStatDTO> statsByDay(@Param("begin") LocalDateTime begin,
+                                       @Param("end") LocalDateTime end,
+                                       @Param("completedStatus") Integer completedStatus);
 }

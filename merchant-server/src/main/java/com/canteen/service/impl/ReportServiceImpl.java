@@ -1,5 +1,7 @@
 package com.canteen.service.impl;
 
+import com.canteen.dto.DailyOrderStatDTO;
+import com.canteen.dto.DailyUserStatDTO;
 import com.canteen.dto.GoodsSalesDTO;
 import com.canteen.entity.Orders;
 import com.canteen.mapper.OrderMapper;
@@ -34,29 +36,19 @@ public class ReportServiceImpl implements ReportService {
      */
     @Override
     public TurnoverReportVO getTurnoverStatistics(LocalDate begin, LocalDate end) {
-        //集合用于开始到结束期间的每一天
-        List<LocalDate> dateList = new ArrayList<>();
-        dateList.add(begin);
-        while (!begin.equals(end)){
-            //日期加一天
-            begin = begin.plusDays(1);
-            dateList.add(begin);
-        }
-        //获取营业额
+        //开始到结束期间的每一天
+        List<LocalDate> dateList = buildDateList(begin, end);
+        //按天聚合查询已完成订单金额，一次查询替代逐天查询
+        List<DailyOrderStatDTO> stats = orderMapper.statsByDay(
+                LocalDateTime.of(begin, LocalTime.MIN),
+                LocalDateTime.of(end.plusDays(1), LocalTime.MIN),
+                Orders.COMPLETED);
+        Map<String, DailyOrderStatDTO> statMap = mapOrderStatsByDate(stats);
+
         List<Double> turnoverList = new ArrayList<>();
         for (LocalDate date : dateList) {
-            //查询date日期对应的营业额数据，统计订单状态"已完成"的订单金额合计
-            //获取当天的凌晨时间
-            LocalDateTime startTime = LocalDateTime.of(date, LocalTime.MIN);
-            //获取当天最后的时间
-            LocalDateTime endTime = LocalDateTime.of(date, LocalTime.MAX);
-            Map map = new HashMap();
-            map.put("startTime", startTime);
-            map.put("endTime", endTime);
-            map.put("status", Orders.COMPLETED);
-
-            Double turnover = orderMapper.sumByMap(map);
-            turnover = turnover == null ? 0.0 : turnover;
+            DailyOrderStatDTO stat = statMap.get(date.toString());
+            Double turnover = (stat == null || stat.getTurnover() == null) ? 0.0 : stat.getTurnover();
             turnoverList.add(turnover);
         }
 
@@ -75,35 +67,35 @@ public class ReportServiceImpl implements ReportService {
      */
     @Override
     public UserReportVO getUserStatistics(LocalDate begin, LocalDate end) {
-        //集合用于开始到结束期间的每一天
-        List<LocalDate> dateList = new ArrayList<>();
-        dateList.add(begin);
-        while (!begin.equals(end)){
-            //日期加一天
-            begin = begin.plusDays(1);
-            dateList.add(begin);
+        List<LocalDate> dateList = buildDateList(begin, end);
+        LocalDateTime queryBegin = LocalDateTime.of(begin, LocalTime.MIN);
+        LocalDateTime queryEnd = LocalDateTime.of(end.plusDays(1), LocalTime.MIN);
+
+        //区间开始前的总用户数，作为累计的起点
+        Map<String, Object> beforeMap = new HashMap<>();
+        beforeMap.put("end", queryBegin);
+        Integer beforeUserCount = userMapper.countByMap(beforeMap);
+        int totalUser = beforeUserCount == null ? 0 : beforeUserCount;
+
+        //一次查出区间内每天的新增用户数
+        Map<String, Integer> newUserMap = new HashMap<>();
+        List<DailyUserStatDTO> dailyUsers = userMapper.countNewUserByDay(queryBegin, queryEnd);
+        if (dailyUsers != null) {
+            for (DailyUserStatDTO daily : dailyUsers) {
+                if (daily != null && daily.getStatDate() != null) {
+                    newUserMap.put(daily.getStatDate(),
+                            daily.getNewUserCount() == null ? 0 : daily.getNewUserCount());
+                }
+            }
         }
-        //存放每天的新增用户数量
+
         List<Integer> newUserList = new ArrayList<>();
-        //存放每天的总用户数量
         List<Integer> totalUserList = new ArrayList<>();
-
         for (LocalDate date : dateList) {
-            LocalDateTime beginTime = LocalDateTime.of(date, LocalTime.MIN);
-            LocalDateTime endTime = LocalDateTime.of(date, LocalTime.MAX);
-
-            Map map = new HashMap();
-            map.put("end", endTime);
-
-            //总用户数量
-            Integer totalUser = userMapper.countByMap(map);
-
-            map.put("begin", beginTime);
-            //新增用户数量
-            Integer newUser = userMapper.countByMap(map);
-
-            totalUserList.add(totalUser);
+            int newUser = newUserMap.getOrDefault(date.toString(), 0);
+            totalUser += newUser;
             newUserList.add(newUser);
+            totalUserList.add(totalUser);
         }
 
         //封装结果数据
@@ -123,44 +115,36 @@ public class ReportServiceImpl implements ReportService {
      */
     public OrderReportVO getOrderStatistics(LocalDate begin, LocalDate end) {
         //存放从begin到end之间的每天对应的日期
-        List<LocalDate> dateList = new ArrayList<>();
-
-        dateList.add(begin);
-
-        while (!begin.equals(end)) {
-            begin = begin.plusDays(1);
-            dateList.add(begin);
-        }
+        List<LocalDate> dateList = buildDateList(begin, end);
+        //一次聚合查询代替逐天查询订单总数与有效订单数
+        List<DailyOrderStatDTO> stats = orderMapper.statsByDay(
+                LocalDateTime.of(begin, LocalTime.MIN),
+                LocalDateTime.of(end.plusDays(1), LocalTime.MIN),
+                Orders.COMPLETED);
+        Map<String, DailyOrderStatDTO> statMap = mapOrderStatsByDate(stats);
 
         //存放每天的订单总数
         List<Integer> orderCountList = new ArrayList<>();
         //存放每天的有效订单数
         List<Integer> validOrderCountList = new ArrayList<>();
+        int totalOrderCount = 0;
+        int validOrderCount = 0;
 
-        //遍历dateList集合，查询每天的有效订单数和订单总数
         for (LocalDate date : dateList) {
-            //查询每天的订单总数 select count(id) from orders where order_time > ? and order_time < ?
-            LocalDateTime beginTime = LocalDateTime.of(date, LocalTime.MIN);
-            LocalDateTime endTime = LocalDateTime.of(date, LocalTime.MAX);
-            Integer orderCount = getOrderCount(beginTime, endTime, null);
-
-            //查询每天的有效订单数 select count(id) from orders where order_time > ? and order_time < ? and status = 5
-            Integer validOrderCount = getOrderCount(beginTime, endTime, Orders.COMPLETED);
+            DailyOrderStatDTO stat = statMap.get(date.toString());
+            int orderCount = (stat == null || stat.getTotalCount() == null) ? 0 : stat.getTotalCount();
+            int validCount = (stat == null || stat.getValidOrderCount() == null) ? 0 : stat.getValidOrderCount();
 
             orderCountList.add(orderCount);
-            validOrderCountList.add(validOrderCount);
+            validOrderCountList.add(validCount);
+            totalOrderCount += orderCount;
+            validOrderCount += validCount;
         }
-
-        //计算时间区间内的订单总数量
-        Integer totalOrderCount = orderCountList.stream().reduce(Integer::sum).get();
-
-        //计算时间区间内的有效订单数量
-        Integer validOrderCount = validOrderCountList.stream().reduce(Integer::sum).get();
 
         Double orderCompletionRate = 0.0;
         if(totalOrderCount != 0){
             //计算订单完成率
-            orderCompletionRate = validOrderCount.doubleValue() / totalOrderCount;
+            orderCompletionRate = validOrderCount / (double) totalOrderCount;
         }
 
         return  OrderReportVO.builder()
@@ -172,20 +156,33 @@ public class ReportServiceImpl implements ReportService {
                 .orderCompletionRate(orderCompletionRate)
                 .build();
     }
-    /**
-     * 根据条件统计订单数量
-     * @param begin
-     * @param end
-     * @param status
-     * @return
-     */
-    private Integer getOrderCount(LocalDateTime begin, LocalDateTime end, Integer status){
-        Map map = new HashMap();
-        map.put("begin",begin);
-        map.put("end",end);
-        map.put("status",status);
 
-        return orderMapper.countByMap(map);
+    /**
+     * 构造从begin到end（含两端）的日期列表
+     */
+    private List<LocalDate> buildDateList(LocalDate begin, LocalDate end) {
+        List<LocalDate> dateList = new ArrayList<>();
+        LocalDate current = begin;
+        while (!current.isAfter(end)) {
+            dateList.add(current);
+            current = current.plusDays(1);
+        }
+        return dateList;
+    }
+
+    /**
+     * 按日期字符串（yyyy-MM-dd）索引订单聚合结果
+     */
+    private Map<String, DailyOrderStatDTO> mapOrderStatsByDate(List<DailyOrderStatDTO> stats) {
+        Map<String, DailyOrderStatDTO> statMap = new HashMap<>();
+        if (stats != null) {
+            for (DailyOrderStatDTO stat : stats) {
+                if (stat != null && stat.getStatDate() != null) {
+                    statMap.put(stat.getStatDate(), stat);
+                }
+            }
+        }
+        return statMap;
     }
     /**
      * 统计指定时间区间内的销量排名前10

@@ -1,9 +1,13 @@
 package com.canteen.mapper;
 
+import com.canteen.dto.DailyUserStatDTO;
 import com.canteen.entity.User;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @Mapper
@@ -32,4 +36,13 @@ public interface UserMapper {
      * @return
      */
     Integer countByMap(Map map);
+
+    /**
+     * 按天统计新增用户数
+     * @param begin 开始时间（含）
+     * @param end 结束时间（不含）
+     * @return 每天一条新增数量
+     */
+    List<DailyUserStatDTO> countNewUserByDay(@Param("begin") LocalDateTime begin,
+                                             @Param("end") LocalDateTime end);
 }

@@ -19,4 +19,14 @@
             </if>
         </where>
     </select>
+
+    <select id="countNewUserByDay" resultType="com.canteen.dto.DailyUserStatDTO">
+        select date_format(create_time, '%Y-%m-%d') as statDate,
+               count(id) as newUserCount
+        from user
+        where create_time &gt;= #{begin}
+          and create_time &lt; #{end}
+        group by date_format(create_time, '%Y-%m-%d')
+        order by statDate
+    </select>
 </mapper>
