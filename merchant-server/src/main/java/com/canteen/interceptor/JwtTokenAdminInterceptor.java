@@ -44,12 +44,12 @@ public class JwtTokenAdminInterceptor implements HandlerInterceptor {
 
         //2、校验令牌
         try {
-            log.info("jwt校验:{}", token);
             Claims claims = JwtUtil.parseJWT(jwtProperties.getAdminSecretKey(), token);
             Long empId = Long.valueOf(claims.get(JwtClaimsConstant.EMP_ID).toString());
             //往线程存储空间里面存值
             BaseContext.setCurrentId(empId);
-            log.info("当前员工id：", empId);
+            //日志里不打印令牌，避免泄露
+            log.debug("当前管理员id：{}", empId);
             //3、通过，放行
             return true;
         } catch (Exception ex) {
