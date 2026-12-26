@@ -1,10 +1,12 @@
 package com.canteen.service.impl;
 
+import com.canteen.constant.MessageConstant;
 import com.canteen.context.BaseContext;
 import com.canteen.dto.ShoppingCartDTO;
 import com.canteen.entity.Dish;
 import com.canteen.entity.Setmeal;
 import com.canteen.entity.ShoppingCart;
+import com.canteen.exception.ShoppingCartBusinessException;
 import com.canteen.mapper.DishMapper;
 import com.canteen.mapper.SetmealMapper;
 import com.canteen.mapper.ShoppingCartMapper;
@@ -109,6 +111,10 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         shoppingCart.setUserId(userId);
         //查询符合条件的数据
         List<ShoppingCart> list = shoppingCartMapper.list(shoppingCart);
+        //本来就没有这条数据，直接提示，避免后面取第一个元素越界
+        if (list == null || list.isEmpty()) {
+            throw new ShoppingCartBusinessException(MessageConstant.SHOPPING_CART_ITEM_NOT_FOUND);
+        }
         ShoppingCart cart = list.get(0);
         //判断删除的为套餐还是菜品
         if(cart.getDishId() != null){
