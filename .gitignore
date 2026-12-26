@@ -2,8 +2,6 @@
 .idea
 *.iml
 *.class
-*Test.java
-**/test/
 
 # ===== 编辑器 =====
 .vscode/
