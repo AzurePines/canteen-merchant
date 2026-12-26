@@ -1,5 +1,6 @@
 package com.canteen.service;
 
+import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.dto.OrdersPaymentDTO;
 import com.canteen.dto.OrdersSubmitDTO;
@@ -76,4 +77,22 @@ public interface OrderService {
      * @return
      */
     OrderStatisticsVO statistics();
+
+    /**
+     * 管理端接单
+     * @param ordersConfirmDTO
+     */
+    void confirm(OrdersConfirmDTO ordersConfirmDTO);
+
+    /**
+     * 管理端派送订单
+     * @param id
+     */
+    void delivery(Long id);
+
+    /**
+     * 管理端完成订单
+     * @param id
+     */
+    void complete(Long id);
 }
