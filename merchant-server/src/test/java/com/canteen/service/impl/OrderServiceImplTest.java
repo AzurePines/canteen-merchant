@@ -232,15 +232,13 @@ class OrderServiceImplTest {
         db.setId(10L);
         db.setStatus(Orders.TO_BE_CONFIRMED);
         when(orderMapper.getById(10L)).thenReturn(db);
+        when(orderMapper.updateStatusByIdAndStatus(eq(10L), eq(Orders.TO_BE_CONFIRMED), eq(Orders.CONFIRMED), any())).thenReturn(1);
         OrdersConfirmDTO dto = new OrdersConfirmDTO();
         dto.setId(10L);
 
         orderService.confirm(dto);
 
-        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
-        verify(orderMapper).update(captor.capture());
-        assertEquals(10L, captor.getValue().getId());
-        assertEquals(Orders.CONFIRMED, captor.getValue().getStatus());
+        verify(orderMapper).updateStatusByIdAndStatus(eq(10L), eq(Orders.TO_BE_CONFIRMED), eq(Orders.CONFIRMED), any());
     }
 
     @Test
@@ -255,7 +253,22 @@ class OrderServiceImplTest {
         OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.confirm(dto));
 
         assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
-        verify(orderMapper, never()).update(any());
+        verify(orderMapper, never()).updateStatusByIdAndStatus(any(), any(), any(), any());
+    }
+
+    @Test
+    void confirm_shouldThrowWhenConditionalUpdateAffectedZeroRows() {
+        Orders db = new Orders();
+        db.setId(13L);
+        db.setStatus(Orders.TO_BE_CONFIRMED);
+        when(orderMapper.getById(13L)).thenReturn(db);
+        when(orderMapper.updateStatusByIdAndStatus(eq(13L), eq(Orders.TO_BE_CONFIRMED), eq(Orders.CONFIRMED), any())).thenReturn(0);
+        OrdersConfirmDTO dto = new OrdersConfirmDTO();
+        dto.setId(13L);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.confirm(dto));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
     }
 
     @Test
@@ -265,7 +278,7 @@ class OrderServiceImplTest {
         OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.delivery(11L));
 
         assertEquals(MessageConstant.ORDER_NOT_FOUND, ex.getMessage());
-        verify(orderMapper, never()).update(any());
+        verify(orderMapper, never()).updateStatusByIdAndStatus(any(), any(), any(), any());
     }
 
     @Test
@@ -274,6 +287,7 @@ class OrderServiceImplTest {
         confirmed.setId(12L);
         confirmed.setStatus(Orders.CONFIRMED);
         when(orderMapper.getById(12L)).thenReturn(confirmed);
+        when(orderMapper.updateStatusByIdAndStatus(eq(12L), eq(Orders.CONFIRMED), eq(Orders.DELIVERY_IN_PROGRESS), any())).thenReturn(1);
 
         orderService.delivery(12L);
 
@@ -281,15 +295,14 @@ class OrderServiceImplTest {
         delivering.setId(12L);
         delivering.setStatus(Orders.DELIVERY_IN_PROGRESS);
         when(orderMapper.getById(12L)).thenReturn(delivering);
+        when(orderMapper.updateStatusByIdAndStatus(eq(12L), eq(Orders.DELIVERY_IN_PROGRESS), eq(Orders.COMPLETED), any())).thenReturn(1);
 
         orderService.complete(12L);
 
-        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
-        verify(orderMapper, times(2)).update(captor.capture());
-        assertEquals(Orders.DELIVERY_IN_PROGRESS, captor.getAllValues().get(0).getStatus());
-        Orders completed = captor.getAllValues().get(1);
-        assertEquals(Orders.COMPLETED, completed.getStatus());
-        assertNotNull(completed.getDeliveryTime());
+        verify(orderMapper).updateStatusByIdAndStatus(eq(12L), eq(Orders.CONFIRMED), eq(Orders.DELIVERY_IN_PROGRESS), any());
+        ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(orderMapper).updateStatusByIdAndStatus(eq(12L), eq(Orders.DELIVERY_IN_PROGRESS), eq(Orders.COMPLETED), timeCaptor.capture());
+        assertNotNull(timeCaptor.getValue());
     }
 
     @Test
