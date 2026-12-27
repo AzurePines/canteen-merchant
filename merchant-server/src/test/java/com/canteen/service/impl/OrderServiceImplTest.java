@@ -4,11 +4,16 @@ import com.canteen.constant.MessageConstant;
 import com.canteen.context.BaseContext;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
+import com.canteen.dto.OrdersSubmitDTO;
+import com.canteen.entity.AddressBook;
 import com.canteen.entity.OrderDetail;
 import com.canteen.entity.Orders;
+import com.canteen.entity.ShoppingCart;
 import com.canteen.exception.OrderBusinessException;
+import com.canteen.mapper.AddressBookMapper;
 import com.canteen.mapper.OrderDetailMapper;
 import com.canteen.mapper.OrderMapper;
+import com.canteen.mapper.ShoppingCartMapper;
 import com.canteen.result.PageResult;
 import com.canteen.vo.OrderStatisticsVO;
 import com.canteen.vo.OrderVO;
@@ -44,6 +49,10 @@ class OrderServiceImplTest {
     private OrderMapper orderMapper;
     @Mock
     private OrderDetailMapper orderDetailMapper;
+    @Mock
+    private AddressBookMapper addressBookMapper;
+    @Mock
+    private ShoppingCartMapper shoppingCartMapper;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -114,6 +123,41 @@ class OrderServiceImplTest {
         assertEquals(2, result.getConfirmed());
         assertEquals(5, result.getDeliveryInProgress());
         verify(orderMapper, times(3)).countByMap(anyMap());
+    }
+
+    @Test
+    void submit_shouldRecalculateAmountFromShoppingCart() {
+        BaseContext.setCurrentId(5L);
+        AddressBook addressBook = new AddressBook();
+        addressBook.setPhone("13800000000");
+        addressBook.setConsignee("测试用户");
+        when(addressBookMapper.getById(1L)).thenReturn(addressBook);
+
+        ShoppingCart first = new ShoppingCart();
+        first.setAmount(new BigDecimal("12.50"));
+        first.setNumber(2);
+        ShoppingCart second = new ShoppingCart();
+        second.setAmount(new BigDecimal("4.00"));
+        second.setNumber(3);
+        when(shoppingCartMapper.list(any(ShoppingCart.class))).thenReturn(Arrays.asList(first, second));
+
+        OrdersSubmitDTO dto = new OrdersSubmitDTO();
+        dto.setAddressBookId(1L);
+        dto.setPayMethod(1);
+        dto.setPackAmount(2);
+        // 前端故意传一个错误金额，提交时应被服务端计算结果覆盖
+        dto.setAmount(new BigDecimal("0.01"));
+
+        orderService.submit(dto);
+
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).insert(captor.capture());
+        Orders saved = captor.getValue();
+        // 12.50 * 2 + 4.00 * 3 + 打包费 2 = 39.00
+        assertEquals(0, new BigDecimal("39.00").compareTo(saved.getAmount()));
+        assertEquals(5L, saved.getUserId());
+        verify(orderDetailMapper).insertBatch(any());
+        verify(shoppingCartMapper).deleteByUserId(5L);
     }
 
     @Test
