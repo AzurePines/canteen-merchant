@@ -95,7 +95,10 @@ public class OrderServiceImpl implements OrderService {
         }
         //向订单表中插入数据
         Orders orders = new Orders();
-        BeanUtils.copyProperties(ordersSubmitDTO, orders);
+        // 打包费/餐具数量在 DTO 里是包装类型，为空时直接复制到实体基本类型会抛异常，这里单独做默认值处理
+        BeanUtils.copyProperties(ordersSubmitDTO, orders, "packAmount", "tablewareNumber");
+        orders.setPackAmount(ordersSubmitDTO.getPackAmount() == null ? 0 : ordersSubmitDTO.getPackAmount());
+        orders.setTablewareNumber(ordersSubmitDTO.getTablewareNumber() == null ? 0 : ordersSubmitDTO.getTablewareNumber());
         orders.setAmount(orderAmount);
         orders.setUserId(userId);
         orders.setStatus(Orders.PENDING_PAYMENT);
