@@ -19,3 +19,5 @@ Thumbs.db
 
 # ===== 含真实密码的本地配置（仓库里放 application-dev-example.yml 模板）=====
 application-dev.yml
+# ===== 本地工作区与自动化记录（不上传） =====
+.workbuddy/
