@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -133,6 +134,13 @@ public class OrderServiceImpl implements OrderService {
         OrderVO orderVO = new OrderVO();
         //根据id查询订单
         Orders orders = orderMapper.getById(id);
+        if (orders == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        // 校验订单归属，只能查看自己的订单
+        if (!Objects.equals(orders.getUserId(), BaseContext.getCurrentId())) {
+            throw new OrderBusinessException(MessageConstant.ORDER_ACCESS_DENIED);
+        }
         //根据id查询订单详情
         List<OrderDetail> orderDetail = orderDetailMapper.getById(orders.getId());
 
@@ -154,6 +162,11 @@ public class OrderServiceImpl implements OrderService {
         // 校验订单是否存在
         if (ordersDB == null) {
             throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+
+        // 校验订单归属，只能取消自己的订单
+        if (!Objects.equals(ordersDB.getUserId(), BaseContext.getCurrentId())) {
+            throw new OrderBusinessException(MessageConstant.ORDER_ACCESS_DENIED);
         }
 
         //订单状态 1待付款 2待接单 3已接单 4派送中 5已完成 6已取消

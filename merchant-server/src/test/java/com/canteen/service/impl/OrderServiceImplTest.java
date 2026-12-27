@@ -1,6 +1,7 @@
 package com.canteen.service.impl;
 
 import com.canteen.constant.MessageConstant;
+import com.canteen.context.BaseContext;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.entity.OrderDetail;
@@ -23,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,6 +51,7 @@ class OrderServiceImplTest {
     @AfterEach
     void tearDown() {
         PageHelper.clearPage();
+        BaseContext.removeCurrentId();
     }
 
     @Test
@@ -177,5 +180,69 @@ class OrderServiceImplTest {
         Orders completed = captor.getAllValues().get(1);
         assertEquals(Orders.COMPLETED, completed.getStatus());
         assertNotNull(completed.getDeliveryTime());
+    }
+
+    @Test
+    void getById_shouldReturnOrderWhenOwnerMatches() {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(20L);
+        order.setUserId(1L);
+        order.setNumber("202612260020");
+        OrderDetail detail = new OrderDetail();
+        detail.setName("米饭");
+        detail.setNumber(1);
+        when(orderMapper.getById(20L)).thenReturn(order);
+        when(orderDetailMapper.getById(20L)).thenReturn(Collections.singletonList(detail));
+
+        OrderVO result = orderService.getById(20L);
+
+        assertEquals("202612260020", result.getNumber());
+        assertEquals(1, result.getOrderDetailList().size());
+    }
+
+    @Test
+    void getById_shouldRejectWhenOrderBelongsToOther() {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(21L);
+        order.setUserId(2L);
+        when(orderMapper.getById(21L)).thenReturn(order);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.getById(21L));
+
+        assertEquals(MessageConstant.ORDER_ACCESS_DENIED, ex.getMessage());
+        verify(orderDetailMapper, never()).getById(any());
+    }
+
+    @Test
+    void cancel_shouldAllowOwnerToCancel() throws Exception {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(22L);
+        order.setUserId(1L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        when(orderMapper.getById(22L)).thenReturn(order);
+
+        orderService.cancel(22L);
+
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).update(captor.capture());
+        assertEquals(Orders.CANCELLED, captor.getValue().getStatus());
+    }
+
+    @Test
+    void cancel_shouldRejectWhenOrderBelongsToOther() {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(23L);
+        order.setUserId(2L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        when(orderMapper.getById(23L)).thenReturn(order);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(23L));
+
+        assertEquals(MessageConstant.ORDER_ACCESS_DENIED, ex.getMessage());
+        verify(orderMapper, never()).update(any());
     }
 }
