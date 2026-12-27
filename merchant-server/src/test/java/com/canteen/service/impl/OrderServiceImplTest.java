@@ -17,6 +17,7 @@ import com.canteen.mapper.ShoppingCartMapper;
 import com.canteen.result.PageResult;
 import com.canteen.vo.OrderStatisticsVO;
 import com.canteen.vo.OrderVO;
+import com.canteen.websocket.WebSocketServer;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,8 +37,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -53,6 +58,8 @@ class OrderServiceImplTest {
     private AddressBookMapper addressBookMapper;
     @Mock
     private ShoppingCartMapper shoppingCartMapper;
+    @Mock
+    private WebSocketServer webSocketServer;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -158,6 +165,65 @@ class OrderServiceImplTest {
         assertEquals(5L, saved.getUserId());
         verify(orderDetailMapper).insertBatch(any());
         verify(shoppingCartMapper).deleteByUserId(5L);
+    }
+
+    @Test
+    void paySuccess_shouldUpdateOrderAndPushMessageForFirstCallback() {
+        Orders order = new Orders();
+        order.setId(7L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        order.setPayStatus(Orders.UN_PAID);
+        when(orderMapper.getByNumber("N1")).thenReturn(order);
+        when(orderMapper.updatePaidByNumber(eq("N1"), eq(Orders.TO_BE_CONFIRMED), eq(Orders.PAID), any(LocalDateTime.class)))
+                .thenReturn(1);
+
+        orderService.paySuccess("N1");
+
+        verify(orderMapper).updatePaidByNumber(eq("N1"), eq(Orders.TO_BE_CONFIRMED), eq(Orders.PAID), any(LocalDateTime.class));
+        ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
+        verify(webSocketServer).sendToAllClient(messageCaptor.capture());
+        String json = messageCaptor.getValue();
+        assertTrue(json.contains("\"type\":1"));
+        assertTrue(json.contains("\"orderId\":7"));
+        assertTrue(json.contains("N1"));
+    }
+
+    @Test
+    void paySuccess_shouldIgnoreRepeatedCallbackWhenAlreadyPaid() {
+        Orders order = new Orders();
+        order.setId(7L);
+        order.setStatus(Orders.TO_BE_CONFIRMED);
+        order.setPayStatus(Orders.PAID);
+        when(orderMapper.getByNumber("N1")).thenReturn(order);
+
+        orderService.paySuccess("N1");
+
+        verify(orderMapper, never()).updatePaidByNumber(any(), any(), any(), any());
+        verify(webSocketServer, never()).sendToAllClient(anyString());
+    }
+
+    @Test
+    void paySuccess_shouldDoNothingWhenOrderNotFound() {
+        when(orderMapper.getByNumber("N404")).thenReturn(null);
+
+        orderService.paySuccess("N404");
+
+        verify(orderMapper, never()).updatePaidByNumber(any(), any(), any(), any());
+        verify(webSocketServer, never()).sendToAllClient(anyString());
+    }
+
+    @Test
+    void paySuccess_shouldNotPushWhenConditionalUpdateAffectedZeroRows() {
+        Orders order = new Orders();
+        order.setId(8L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        order.setPayStatus(Orders.UN_PAID);
+        when(orderMapper.getByNumber("N2")).thenReturn(order);
+        when(orderMapper.updatePaidByNumber(eq("N2"), any(), any(), any(LocalDateTime.class))).thenReturn(0);
+
+        orderService.paySuccess("N2");
+
+        verify(webSocketServer, never()).sendToAllClient(anyString());
     }
 
     @Test
