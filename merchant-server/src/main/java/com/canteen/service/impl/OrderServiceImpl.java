@@ -314,10 +314,10 @@ public class OrderServiceImpl implements OrderService {
         if (!Orders.TO_BE_CONFIRMED.equals(ordersDB.getStatus())) {
             throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
         }
-        Orders orders = new Orders();
-        orders.setId(ordersDB.getId());
-        orders.setStatus(Orders.CONFIRMED);
-        orderMapper.update(orders);
+        int rows = orderMapper.updateStatusByIdAndStatus(ordersDB.getId(), Orders.TO_BE_CONFIRMED, Orders.CONFIRMED, null);
+        if (rows == 0) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
     }
 
     /**
@@ -334,10 +334,10 @@ public class OrderServiceImpl implements OrderService {
         if (!Orders.CONFIRMED.equals(ordersDB.getStatus())) {
             throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
         }
-        Orders orders = new Orders();
-        orders.setId(id);
-        orders.setStatus(Orders.DELIVERY_IN_PROGRESS);
-        orderMapper.update(orders);
+        int rows = orderMapper.updateStatusByIdAndStatus(id, Orders.CONFIRMED, Orders.DELIVERY_IN_PROGRESS, null);
+        if (rows == 0) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
     }
 
     /**
@@ -354,11 +354,10 @@ public class OrderServiceImpl implements OrderService {
         if (!Orders.DELIVERY_IN_PROGRESS.equals(ordersDB.getStatus())) {
             throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
         }
-        Orders orders = new Orders();
-        orders.setId(id);
-        orders.setStatus(Orders.COMPLETED);
-        orders.setDeliveryTime(LocalDateTime.now());
-        orderMapper.update(orders);
+        int rows = orderMapper.updateStatusByIdAndStatus(id, Orders.DELIVERY_IN_PROGRESS, Orders.COMPLETED, LocalDateTime.now());
+        if (rows == 0) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
     }
 
     /**

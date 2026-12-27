@@ -53,6 +53,16 @@
           and status = 1
           and pay_status = 0
     </update>
+    <update id="updateStatusByIdAndStatus">
+        update orders
+        <set>
+            <if test="deliveryTime != null">
+                delivery_time = #{deliveryTime},
+            </if>
+            status = #{newStatus}
+        </set>
+        where id = #{id} and status = #{currentStatus}
+    </update>
     <select id="pageQuery" resultType="Orders">
         select * from orders
         <where>

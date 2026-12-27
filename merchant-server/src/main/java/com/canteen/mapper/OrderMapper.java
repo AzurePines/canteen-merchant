@@ -65,6 +65,19 @@ public interface OrderMapper {
                            @Param("checkoutTime") LocalDateTime checkoutTime);
 
     /**
+     * 按当前状态条件更新订单状态，防止并发重复流转
+     * @param id 订单id
+     * @param currentStatus 当前状态
+     * @param newStatus 新状态
+     * @param deliveryTime 送达时间，可为空
+     * @return 影响行数
+     */
+    int updateStatusByIdAndStatus(@Param("id") Long id,
+                                  @Param("currentStatus") Integer currentStatus,
+                                  @Param("newStatus") Integer newStatus,
+                                  @Param("deliveryTime") LocalDateTime deliveryTime);
+
+    /**
      * 根据订单状态和下单时间
      * @param status
      * @param time
