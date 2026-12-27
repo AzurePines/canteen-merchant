@@ -397,19 +397,20 @@ public class OrderServiceImpl implements OrderService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void paySuccess(String outTradeNo) {
-
         // 根据订单号查询订单
         Orders ordersDB = orderMapper.getByNumber(outTradeNo);
-
-        // 根据订单id更新订单的状态、支付方式、支付状态、结账时间
-        Orders orders = Orders.builder()
-                .id(ordersDB.getId())
-                .status(Orders.TO_BE_CONFIRMED)
-                .payStatus(Orders.PAID)
-                .checkoutTime(LocalDateTime.now())
-                .build();
-
-        orderMapper.update(orders);
+        if (ordersDB == null) {
+            return;
+        }
+        // 微信回调可能重复推送：已支付或订单已不在待付款状态时直接返回
+        if (Orders.PAID.equals(ordersDB.getPayStatus()) || !Orders.PENDING_PAYMENT.equals(ordersDB.getStatus())) {
+            return;
+        }
+        // 条件更新：只有待付款且未支付的订单才会被更新，影响行数为 0 说明已被并发回调处理过
+        int rows = orderMapper.updatePaidByNumber(outTradeNo, Orders.TO_BE_CONFIRMED, Orders.PAID, LocalDateTime.now());
+        if (rows == 0) {
+            return;
+        }
         //通过wesocket向客户端浏览器推送消息 type orderId content
         Map map = new HashMap();
         map.put("type",1);  //1表示来单提醒 2表示客户催单

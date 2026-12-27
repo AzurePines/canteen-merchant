@@ -52,6 +52,19 @@ public interface OrderMapper {
     void update(Orders orders);
 
     /**
+     * 支付成功后更新订单状态，只更新待付款且未支付的订单，返回影响行数
+     * @param number 订单号
+     * @param status 更新后的订单状态
+     * @param payStatus 更新后的支付状态
+     * @param checkoutTime 结账时间
+     * @return 影响行数
+     */
+    int updatePaidByNumber(@Param("number") String number,
+                           @Param("status") Integer status,
+                           @Param("payStatus") Integer payStatus,
+                           @Param("checkoutTime") LocalDateTime checkoutTime);
+
+    /**
      * 根据订单状态和下单时间
      * @param status
      * @param time
