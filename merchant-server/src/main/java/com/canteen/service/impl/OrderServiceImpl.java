@@ -83,9 +83,20 @@ public class OrderServiceImpl implements OrderService {
             //为空抛出异常
             throw new ShoppingCartBusinessException(MessageConstant.SHOPPING_CART_IS_NULL);
         }
+        // 订单金额由服务端按购物车明细重新计算，不直接使用前端传入的 amount
+        BigDecimal orderAmount = BigDecimal.ZERO;
+        for (ShoppingCart cart : shoppingCarts) {
+            if (cart.getAmount() != null && cart.getNumber() != null) {
+                orderAmount = orderAmount.add(cart.getAmount().multiply(BigDecimal.valueOf(cart.getNumber())));
+            }
+        }
+        if (ordersSubmitDTO.getPackAmount() != null && ordersSubmitDTO.getPackAmount() > 0) {
+            orderAmount = orderAmount.add(BigDecimal.valueOf(ordersSubmitDTO.getPackAmount()));
+        }
         //向订单表中插入数据
         Orders orders = new Orders();
         BeanUtils.copyProperties(ordersSubmitDTO, orders);
+        orders.setAmount(orderAmount);
         orders.setUserId(userId);
         orders.setStatus(Orders.PENDING_PAYMENT);
         orders.setOrderTime(LocalDateTime.now());
