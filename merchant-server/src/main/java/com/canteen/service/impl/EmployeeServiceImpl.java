@@ -16,17 +16,24 @@ import com.canteen.result.PageResult;
 import com.canteen.service.EmployeeService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
 
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class EmployeeServiceImpl implements EmployeeService {
 
+    private static final String LOGIN_FAIL_KEY_PREFIX = "login:fail:";
+    private static final int MAX_LOGIN_FAIL_COUNT = 5;
+    private static final long LOGIN_LOCK_MINUTES = 15L;
+
     @Autowired
     private EmployeeMapper employeeMapper;
+    @Autowired
+    private RedisTemplate redisTemplate;
 
     /**
      * 员工登录
@@ -37,6 +44,13 @@ public class EmployeeServiceImpl implements EmployeeService {
     public Employee login(EmployeeLoginDTO employeeLoginDTO) {
         String username = employeeLoginDTO.getUsername();
         String password = employeeLoginDTO.getPassword();
+        String failKey = LOGIN_FAIL_KEY_PREFIX + username;
+
+        //0、连续失败次数达到上限后直接拒绝，不再查询数据库
+        Integer failCount = (Integer) redisTemplate.opsForValue().get(failKey);
+        if (failCount != null && failCount >= MAX_LOGIN_FAIL_COUNT) {
+            throw new AccountLockedException(MessageConstant.LOGIN_LOCKED);
+        }
 
         //1、根据用户名查询数据库中的数据
         Employee employee = employeeMapper.getByUsername(username);
@@ -51,6 +65,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         //将前端传过来的密码进行MD5加密比较
         password = DigestUtils.md5DigestAsHex(password.getBytes());
         if (!password.equals(employee.getPassword())) {
+            //密码错误，累加连续失败次数并重置锁定时间
+            int currentFailCount = failCount == null ? 1 : failCount + 1;
+            redisTemplate.opsForValue().set(failKey, currentFailCount, LOGIN_LOCK_MINUTES, TimeUnit.MINUTES);
+            if (currentFailCount >= MAX_LOGIN_FAIL_COUNT) {
+                throw new AccountLockedException(MessageConstant.LOGIN_LOCKED);
+            }
             //密码错误
             throw new PasswordErrorException(MessageConstant.PASSWORD_ERROR);
         }
@@ -59,6 +79,9 @@ public class EmployeeServiceImpl implements EmployeeService {
             //账号被锁定
             throw new AccountLockedException(MessageConstant.ACCOUNT_LOCKED);
         }
+
+        //登录成功，清理失败计数
+        redisTemplate.delete(failKey);
 
         //3、返回实体对象
         return employee;
