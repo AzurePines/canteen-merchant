@@ -1,6 +1,7 @@
 package com.canteen.service.impl;
 
 import com.canteen.constant.MessageConstant;
+import com.canteen.constant.StatusConstant;
 import com.canteen.context.BaseContext;
 import com.canteen.dto.ShoppingCartDTO;
 import com.canteen.entity.Dish;
@@ -34,6 +35,22 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
      */
     @Override
     public void add(ShoppingCartDTO shoppingCartDTO) {
+        //校验添加的菜品/套餐是否存在且起售
+        Long dishId = shoppingCartDTO.getDishId();
+        Long setmealId = shoppingCartDTO.getSetmealId();
+        Dish dish = null;
+        Setmeal setmeal = null;
+        if (dishId != null) {
+            dish = dishMapper.getById(dishId);
+            if (dish == null || !StatusConstant.ENABLE.equals(dish.getStatus())) {
+                throw new ShoppingCartBusinessException(MessageConstant.DISH_UNAVAILABLE);
+            }
+        } else {
+            setmeal = setmealMapper.getById(setmealId);
+            if (setmeal == null || !StatusConstant.ENABLE.equals(setmeal.getStatus())) {
+                throw new ShoppingCartBusinessException(MessageConstant.SETMEAL_UNAVAILABLE);
+            }
+        }
         //判断当前加入到购物车中的商品是否存在
         ShoppingCart shoppingCart = new ShoppingCart();
         BeanUtils.copyProperties(shoppingCartDTO, shoppingCart);
@@ -50,19 +67,14 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
             shoppingCartMapper.updateNumberById(cart);
         }else {
             //如果不存在，需要插入一条购物车数据
-            //判断添加的是菜品还是套餐
-            Long dishId = shoppingCartDTO.getDishId();
-            Long setmealId = shoppingCartDTO.getSetmealId();
             //如果dishId不为空则添加的是菜品
             if (dishId != null) {
                 //获取到菜品信息，设置添加各个属性
-                Dish dish = dishMapper.getById(dishId);
                 shoppingCart.setName(dish.getName());
                 shoppingCart.setAmount(dish.getPrice());
                 shoppingCart.setImage(dish.getImage());
             }else {
                 //dishId为空说明添加的为套餐
-                Setmeal setmeal = setmealMapper.getById(setmealId);
                 shoppingCart.setName(setmeal.getName());
                 shoppingCart.setAmount(setmeal.getPrice());
                 shoppingCart.setImage(setmeal.getImage());
