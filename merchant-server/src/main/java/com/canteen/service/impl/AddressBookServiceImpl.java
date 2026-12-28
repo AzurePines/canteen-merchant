@@ -1,7 +1,9 @@
 package com.canteen.service.impl;
 
+import com.canteen.constant.MessageConstant;
 import com.canteen.context.BaseContext;
 import com.canteen.entity.AddressBook;
+import com.canteen.exception.AddressBookBusinessException;
 import com.canteen.mapper.AddressBookMapper;
 import com.canteen.service.AddressBookService;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Slf4j
@@ -45,6 +48,10 @@ public class AddressBookServiceImpl implements AddressBookService {
      */
     public AddressBook getById(Long id) {
         AddressBook addressBook = addressBookMapper.getById(id);
+        if (addressBook == null) {
+            throw new AddressBookBusinessException(MessageConstant.ADDRESS_NOT_FOUND);
+        }
+        checkOwner(addressBook.getUserId());
         return addressBook;
     }
 
@@ -54,6 +61,11 @@ public class AddressBookServiceImpl implements AddressBookService {
      * @param addressBook
      */
     public void update(AddressBook addressBook) {
+        AddressBook addressDB = addressBookMapper.getById(addressBook.getId());
+        if (addressDB == null) {
+            throw new AddressBookBusinessException(MessageConstant.ADDRESS_NOT_FOUND);
+        }
+        checkOwner(addressDB.getUserId());
         addressBookMapper.update(addressBook);
     }
 
@@ -80,7 +92,21 @@ public class AddressBookServiceImpl implements AddressBookService {
      * @param id
      */
     public void deleteById(Long id) {
+        AddressBook addressDB = addressBookMapper.getById(id);
+        if (addressDB == null) {
+            throw new AddressBookBusinessException(MessageConstant.ADDRESS_NOT_FOUND);
+        }
+        checkOwner(addressDB.getUserId());
         addressBookMapper.deleteById(id);
+    }
+
+    /**
+     * 校验地址归属当前登录用户
+     */
+    private void checkOwner(Long ownerId) {
+        if (!Objects.equals(ownerId, BaseContext.getCurrentId())) {
+            throw new AddressBookBusinessException(MessageConstant.ADDRESS_ACCESS_DENIED);
+        }
     }
 
 }

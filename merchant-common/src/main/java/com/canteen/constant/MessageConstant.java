@@ -18,6 +18,8 @@ public class MessageConstant {
     public static final String DISH_UNAVAILABLE = "菜品不存在或已停售";
     public static final String SETMEAL_UNAVAILABLE = "套餐不存在或已停售";
     public static final String ADDRESS_BOOK_IS_NULL = "用户地址为空，不能下单";
+    public static final String ADDRESS_NOT_FOUND = "地址不存在";
+    public static final String ADDRESS_ACCESS_DENIED = "无权操作该地址";
     public static final String LOGIN_FAILED = "登录失败";
     public static final String UPLOAD_FAILED = "文件上传失败";
     public static final String SETMEAL_ENABLE_FAILED = "套餐内包含未启售菜品，无法启售";
