@@ -27,12 +27,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -60,6 +63,10 @@ class OrderServiceImplTest {
     private ShoppingCartMapper shoppingCartMapper;
     @Mock
     private WebSocketServer webSocketServer;
+    @Mock
+    private RedisTemplate redisTemplate;
+    @Mock
+    private ValueOperations valueOperations;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -135,6 +142,8 @@ class OrderServiceImplTest {
     @Test
     void submit_shouldRecalculateAmountFromShoppingCart() {
         BaseContext.setCurrentId(5L);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent("order:submit:5", "1", 5L, TimeUnit.SECONDS)).thenReturn(true);
         AddressBook addressBook = new AddressBook();
         addressBook.setPhone("13800000000");
         addressBook.setConsignee("测试用户");
@@ -165,6 +174,23 @@ class OrderServiceImplTest {
         assertEquals(5L, saved.getUserId());
         verify(orderDetailMapper).insertBatch(any());
         verify(shoppingCartMapper).deleteByUserId(5L);
+    }
+
+    @Test
+    void submit_shouldRejectRepeatSubmissionWithinFiveSeconds() {
+        BaseContext.setCurrentId(5L);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent("order:submit:5", "1", 5L, TimeUnit.SECONDS)).thenReturn(false);
+
+        OrdersSubmitDTO dto = new OrdersSubmitDTO();
+        dto.setAddressBookId(1L);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class,
+                () -> orderService.submit(dto));
+
+        assertEquals("请勿重复提交订单", ex.getMessage());
+        verify(addressBookMapper, never()).getById(any());
+        verify(orderMapper, never()).insert(any());
     }
 
     @Test
