@@ -28,6 +28,7 @@ import com.canteen.websocket.WebSocketServer;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,10 +41,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
 public class OrderServiceImpl implements OrderService {
+
+    private static final String ORDER_SUBMIT_KEY_PREFIX = "order:submit:";
+    private static final long ORDER_SUBMIT_INTERVAL_SECONDS = 5L;
 
     @Autowired
     private OrderMapper orderMapper;
@@ -59,6 +64,8 @@ public class OrderServiceImpl implements OrderService {
     private WeChatPayUtil weChatPayUtil;
     @Autowired
     private WebSocketServer webSocketServer;
+    @Autowired
+    private RedisTemplate redisTemplate;
     /**
      * 用户下单
      * @param ordersSubmitDTO
@@ -67,6 +74,13 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrderSubmitVO submit(OrdersSubmitDTO ordersSubmitDTO) {
+        Long userId = BaseContext.getCurrentId();
+        // 同一用户 5 秒内重复提交订单直接拦截
+        Boolean firstSubmit = redisTemplate.opsForValue()
+                .setIfAbsent(ORDER_SUBMIT_KEY_PREFIX + userId, "1", ORDER_SUBMIT_INTERVAL_SECONDS, TimeUnit.SECONDS);
+        if (!Boolean.TRUE.equals(firstSubmit)) {
+            throw new OrderBusinessException(MessageConstant.ORDER_REPEAT_SUBMIT);
+        }
         //处理异常(地址薄为空或者购物车为空)
         //获取数据库里的地址数据
         AddressBook addressBook = addressBookMapper.getById(ordersSubmitDTO.getAddressBookId());
@@ -75,7 +89,6 @@ public class OrderServiceImpl implements OrderService {
             throw new AddressBookBusinessException(MessageConstant.ADDRESS_BOOK_IS_NULL);
         }
         //判断购物车是否为空
-        Long userId = BaseContext.getCurrentId();
         ShoppingCart shoppingCart = new ShoppingCart();
         shoppingCart.setUserId(userId);
         List<ShoppingCart> shoppingCarts = shoppingCartMapper.list(shoppingCart);
