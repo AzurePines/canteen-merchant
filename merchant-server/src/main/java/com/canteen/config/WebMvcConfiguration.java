@@ -3,6 +3,7 @@ package com.canteen.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.canteen.interceptor.JwtTokenAdminInterceptor;
 import com.canteen.interceptor.JwtTokenUserInterceptor;
+import com.canteen.interceptor.RequestCostInterceptor;
 import com.canteen.json.JacksonObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,8 @@ public class WebMvcConfiguration extends WebMvcConfigurationSupport {
     private JwtTokenAdminInterceptor jwtTokenAdminInterceptor;
     @Autowired
     private JwtTokenUserInterceptor jwtTokenUserInterceptor;
+    @Autowired
+    private RequestCostInterceptor requestCostInterceptor;
 
     /**
      * 注册自定义拦截器
@@ -43,6 +46,9 @@ public class WebMvcConfiguration extends WebMvcConfigurationSupport {
      */
     protected void addInterceptors(InterceptorRegistry registry) {
         log.info("开始注册自定义拦截器...");
+        registry.addInterceptor(requestCostInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns("/doc.html", "/webjars/**", "/swagger-resources/**", "/v2/api-docs", "/favicon.ico");
         registry.addInterceptor(jwtTokenAdminInterceptor)
                 .addPathPatterns("/admin/**")
                 .excludePathPatterns("/admin/employee/login");
