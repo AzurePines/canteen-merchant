@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import javax.validation.Valid;
 import java.util.List;
 
 @RestController
@@ -30,7 +31,7 @@ public class DishController {
      */
     @PostMapping()
     @ApiOperation("新增菜品")
-    public Result add(@RequestBody DishDTO dishDTO) {
+    public Result add(@Valid @RequestBody DishDTO dishDTO) {
         log.info("新增菜品{}",dishDTO);
         dishService.saveWithFlavor(dishDTO);
         //清除该分类的redis缓存
@@ -85,7 +86,7 @@ public class DishController {
      */
     @PutMapping()
     @ApiOperation("修改菜品")
-    public Result update(@RequestBody DishDTO dishDTO) {
+    public Result update(@Valid @RequestBody DishDTO dishDTO) {
         dishService.updateWithFlavor(dishDTO);
         //删除所有redis缓存
         dishService.clearAllDishCache();

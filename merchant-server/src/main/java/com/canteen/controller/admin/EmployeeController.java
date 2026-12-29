@@ -86,7 +86,7 @@ public class EmployeeController {
      */
     @PostMapping
     @ApiOperation(value = "新增员工")
-    public Result save(@RequestBody EmployeeDTO employeeDTO) {
+    public Result save(@Valid @RequestBody EmployeeDTO employeeDTO) {
         log.info("新增员工信息{}", employeeDTO);
         employeeService.save(employeeDTO);
         return Result.success();
@@ -136,7 +136,7 @@ public class EmployeeController {
      */
     @PutMapping
     @ApiOperation("编辑员工信息")
-    public Result update(@RequestBody EmployeeDTO employeeDTO) {
+    public Result update(@Valid @RequestBody EmployeeDTO employeeDTO) {
         employeeService.update(employeeDTO);
         return Result.success();
     }

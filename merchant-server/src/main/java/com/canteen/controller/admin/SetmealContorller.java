@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import javax.validation.Valid;
 import java.util.List;
 
 @RestController()
@@ -33,7 +34,7 @@ public class SetmealContorller {
      */
     @PutMapping()
     @ApiOperation("修改套餐")
-    public Result uodateSetmeal(@RequestBody SetmealDTO setmealDTO) {
+    public Result uodateSetmeal(@Valid @RequestBody SetmealDTO setmealDTO) {
         setmealService.update(setmealDTO);
         return Result.success();
     }
@@ -45,7 +46,7 @@ public class SetmealContorller {
      */
     @PostMapping()
     @ApiOperation("新增套餐")
-    public Result addSetmeal(@RequestBody SetmealDTO setmealDTO) {
+    public Result addSetmeal(@Valid @RequestBody SetmealDTO setmealDTO) {
         log.info("新增菜品:{}",setmealDTO);
         setmealService.saveSetmeal(setmealDTO);
         return Result.success();
