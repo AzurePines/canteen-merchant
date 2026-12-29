@@ -38,12 +38,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @Service
@@ -51,6 +53,8 @@ public class OrderServiceImpl implements OrderService {
 
     private static final String ORDER_SUBMIT_KEY_PREFIX = "order:submit:";
     private static final long ORDER_SUBMIT_INTERVAL_SECONDS = 5L;
+    private static final DateTimeFormatter ORDER_NUMBER_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
+    private static final AtomicInteger ORDER_NUMBER_SEQUENCE = new AtomicInteger(0);
 
     @Autowired
     private OrderMapper orderMapper;
@@ -118,8 +122,8 @@ public class OrderServiceImpl implements OrderService {
         orders.setUserId(userId);
         orders.setStatus(Orders.PENDING_PAYMENT);
         orders.setOrderTime(LocalDateTime.now());
-        //订单号
-        orders.setNumber(String.valueOf(System.currentTimeMillis()));
+        //订单号：时间戳 + 自增序列 + 用户id，避免同毫秒并发下单撞号
+        orders.setNumber(generateOrderNumber(userId));
         orders.setPhone(addressBook.getPhone());
         orders.setPayStatus(Orders.PENDING_PAYMENT);
         //收货人
@@ -151,6 +155,15 @@ public class OrderServiceImpl implements OrderService {
                 .orderAmount(orders.getAmount())
                 .build();
         return orderSubmitVO;
+    }
+
+    /**
+     * 生成订单号：17 位时间戳 + 4 位自增序列 + 用户id
+     */
+    static String generateOrderNumber(Long userId) {
+        String timePart = LocalDateTime.now().format(ORDER_NUMBER_TIME_FORMATTER);
+        int sequence = ORDER_NUMBER_SEQUENCE.getAndUpdate(value -> (value + 1) % 10000);
+        return timePart + String.format("%04d", sequence) + (userId == null ? "0" : userId);
     }
 
     /**
