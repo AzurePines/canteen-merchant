@@ -6,6 +6,7 @@ import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.canteen.constant.MessageConstant;
 import com.canteen.context.BaseContext;
+import com.canteen.dto.OrdersCancelDTO;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.dto.OrdersPaymentDTO;
@@ -406,6 +407,46 @@ public class OrderServiceImpl implements OrderService {
             orders.setPayStatus(Orders.REFUND);
         }
         orders.setRejectionReason(ordersRejectionDTO.getRejectionReason());
+        orders.setCancelTime(LocalDateTime.now());
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 管理端取消订单，待接单、已接单、派送中的订单可以取消
+     *
+     * @param ordersCancelDTO
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(OrdersCancelDTO ordersCancelDTO) throws Exception {
+        Orders ordersDB = orderMapper.getById(ordersCancelDTO.getId());
+        if (ordersDB == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        Integer status = ordersDB.getStatus();
+        boolean cancellable = Orders.TO_BE_CONFIRMED.equals(status)
+                || Orders.CONFIRMED.equals(status)
+                || Orders.DELIVERY_IN_PROGRESS.equals(status);
+        if (!cancellable) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+        // 条件更新：只有状态未被并发流转的订单才会被取消
+        int rows = orderMapper.updateStatusByIdAndStatus(ordersDB.getId(), status, Orders.CANCELLED, null);
+        if (rows == 0) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+        Orders orders = new Orders();
+        orders.setId(ordersDB.getId());
+        // 已支付订单需要退款并把支付状态改为退款
+        if (Orders.PAID.equals(ordersDB.getPayStatus())) {
+            weChatPayUtil.refund(
+                    ordersDB.getNumber(), //商户订单号
+                    ordersDB.getNumber(), //商户退款单号
+                    new BigDecimal(0.01),//退款金额，单位 元
+                    new BigDecimal(0.01));//原订单金额
+            orders.setPayStatus(Orders.REFUND);
+        }
+        orders.setCancelReason(ordersCancelDTO.getCancelReason());
         orders.setCancelTime(LocalDateTime.now());
         orderMapper.update(orders);
     }
