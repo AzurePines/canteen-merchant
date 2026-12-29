@@ -2,6 +2,7 @@ package com.canteen.controller.admin;
 
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
+import com.canteen.dto.OrdersRejectionDTO;
 import com.canteen.result.PageResult;
 import com.canteen.result.Result;
 import com.canteen.service.OrderService;
@@ -94,6 +95,20 @@ public class OrderController {
     public Result complete(@PathVariable("id") Long id) {
         log.info("订单完成：{}", id);
         orderService.complete(id);
+        return Result.success();
+    }
+
+    /**
+     * 拒单
+     *
+     * @param ordersRejectionDTO
+     * @return
+     */
+    @PutMapping("/rejection")
+    @ApiOperation("拒单")
+    public Result rejection(@RequestBody OrdersRejectionDTO ordersRejectionDTO) throws Exception {
+        log.info("订单拒单：{}", ordersRejectionDTO);
+        orderService.rejection(ordersRejectionDTO);
         return Result.success();
     }
 }

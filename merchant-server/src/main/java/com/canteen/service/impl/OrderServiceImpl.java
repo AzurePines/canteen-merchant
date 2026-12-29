@@ -9,6 +9,7 @@ import com.canteen.context.BaseContext;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.dto.OrdersPaymentDTO;
+import com.canteen.dto.OrdersRejectionDTO;
 import com.canteen.dto.OrdersSubmitDTO;
 import com.canteen.entity.*;
 import com.canteen.exception.AddressBookBusinessException;
@@ -371,6 +372,42 @@ public class OrderServiceImpl implements OrderService {
         if (rows == 0) {
             throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
         }
+    }
+
+    /**
+     * 管理端拒单，仅待接单状态的订单可以拒绝
+     *
+     * @param ordersRejectionDTO
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rejection(OrdersRejectionDTO ordersRejectionDTO) throws Exception {
+        Orders ordersDB = orderMapper.getById(ordersRejectionDTO.getId());
+        if (ordersDB == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if (!Orders.TO_BE_CONFIRMED.equals(ordersDB.getStatus())) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+        // 条件更新：只有仍处于待接单的订单才会被取消，避免并发重复拒单
+        int rows = orderMapper.updateStatusByIdAndStatus(ordersDB.getId(), Orders.TO_BE_CONFIRMED, Orders.CANCELLED, null);
+        if (rows == 0) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+        Orders orders = new Orders();
+        orders.setId(ordersDB.getId());
+        // 已支付订单需要退款并把支付状态改为退款
+        if (Orders.PAID.equals(ordersDB.getPayStatus())) {
+            weChatPayUtil.refund(
+                    ordersDB.getNumber(), //商户订单号
+                    ordersDB.getNumber(), //商户退款单号
+                    new BigDecimal(0.01),//退款金额，单位 元
+                    new BigDecimal(0.01));//原订单金额
+            orders.setPayStatus(Orders.REFUND);
+        }
+        orders.setRejectionReason(ordersRejectionDTO.getRejectionReason());
+        orders.setCancelTime(LocalDateTime.now());
+        orderMapper.update(orders);
     }
 
     /**

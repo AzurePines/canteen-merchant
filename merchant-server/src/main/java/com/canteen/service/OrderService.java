@@ -3,6 +3,7 @@ package com.canteen.service;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.dto.OrdersPaymentDTO;
+import com.canteen.dto.OrdersRejectionDTO;
 import com.canteen.dto.OrdersSubmitDTO;
 import com.canteen.result.PageResult;
 import com.canteen.vo.OrderPaymentVO;
@@ -95,4 +96,10 @@ public interface OrderService {
      * @param id
      */
     void complete(Long id);
+
+    /**
+     * 管理端拒单
+     * @param ordersRejectionDTO
+     */
+    void rejection(OrdersRejectionDTO ordersRejectionDTO) throws Exception;
 }
