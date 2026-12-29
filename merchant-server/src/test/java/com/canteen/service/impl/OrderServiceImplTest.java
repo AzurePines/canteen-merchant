@@ -37,7 +37,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -196,6 +198,48 @@ class OrderServiceImplTest {
         assertEquals("请勿重复提交订单", ex.getMessage());
         verify(addressBookMapper, never()).getById(any());
         verify(orderMapper, never()).insert(any());
+    }
+
+    @Test
+    void generateOrderNumber_shouldNotCollideWithinSameMillisecond() {
+        Set<String> numbers = new HashSet<>();
+        for (int i = 0; i < 2000; i++) {
+            String number = OrderServiceImpl.generateOrderNumber(5L);
+            assertTrue(number.matches("\\d{21}5"), number);
+            numbers.add(number);
+        }
+        assertEquals(2000, numbers.size());
+    }
+
+    @Test
+    void generateOrderNumber_shouldFallbackWhenUserIdIsNull() {
+        String number = OrderServiceImpl.generateOrderNumber(null);
+
+        assertTrue(number.matches("\\d{21}0"), number);
+    }
+
+    @Test
+    void submit_shouldUseGeneratedOrderNumber() {
+        BaseContext.setCurrentId(5L);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent("order:submit:5", "1", 5L, TimeUnit.SECONDS)).thenReturn(true);
+        AddressBook addressBook = new AddressBook();
+        addressBook.setPhone("13800000000");
+        addressBook.setConsignee("测试用户");
+        when(addressBookMapper.getById(1L)).thenReturn(addressBook);
+        ShoppingCart cart = new ShoppingCart();
+        cart.setAmount(new BigDecimal("10.00"));
+        cart.setNumber(1);
+        when(shoppingCartMapper.list(any(ShoppingCart.class))).thenReturn(Collections.singletonList(cart));
+        OrdersSubmitDTO dto = new OrdersSubmitDTO();
+        dto.setAddressBookId(1L);
+
+        orderService.submit(dto);
+
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).insert(captor.capture());
+        String number = captor.getValue().getNumber();
+        assertTrue(number.matches("\\d{21}5"), number);
     }
 
     @Test
