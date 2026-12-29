@@ -13,9 +13,14 @@ import com.canteen.vo.TurnoverReportVO;
 import com.canteen.vo.UserReportVO;
 import io.swagger.models.auth.In;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -207,6 +212,76 @@ public class ReportServiceImpl implements ReportService {
                 .nameList(nameList)
                 .numberList(numberList)
                 .build();
+    }
+
+    /**
+     * 导出营业额与订单统计报表，包含两个 sheet
+     */
+    @Override
+    public void exportReport(LocalDate begin, LocalDate end, OutputStream outputStream) throws IOException {
+        TurnoverReportVO turnoverReport = getTurnoverStatistics(begin, end);
+        OrderReportVO orderReport = getOrderStatistics(begin, end);
+        XSSFWorkbook workbook = new XSSFWorkbook();
+        try {
+            fillTurnoverSheet(workbook.createSheet("营业额统计"), turnoverReport);
+            fillOrderSheet(workbook.createSheet("订单统计"), orderReport);
+            workbook.write(outputStream);
+            outputStream.flush();
+        } finally {
+            workbook.close();
+        }
+    }
+
+    private void fillTurnoverSheet(Sheet sheet, TurnoverReportVO report) {
+        Row header = sheet.createRow(0);
+        header.createCell(0).setCellValue("日期");
+        header.createCell(1).setCellValue("营业额");
+        String[] dates = splitCsv(report.getDateList());
+        String[] turnovers = splitCsv(report.getTurnoverList());
+        for (int i = 0; i < dates.length; i++) {
+            Row row = sheet.createRow(i + 1);
+            row.createCell(0).setCellValue(dates[i]);
+            row.createCell(1).setCellValue(i < turnovers.length ? parseDouble(turnovers[i]) : 0.0);
+        }
+    }
+
+    private void fillOrderSheet(Sheet sheet, OrderReportVO report) {
+        Row header = sheet.createRow(0);
+        header.createCell(0).setCellValue("日期");
+        header.createCell(1).setCellValue("订单总数");
+        header.createCell(2).setCellValue("有效订单数");
+        String[] dates = splitCsv(report.getDateList());
+        String[] orderCounts = splitCsv(report.getOrderCountList());
+        String[] validCounts = splitCsv(report.getValidOrderCountList());
+        for (int i = 0; i < dates.length; i++) {
+            Row row = sheet.createRow(i + 1);
+            row.createCell(0).setCellValue(dates[i]);
+            row.createCell(1).setCellValue(i < orderCounts.length ? parseInt(orderCounts[i]) : 0);
+            row.createCell(2).setCellValue(i < validCounts.length ? parseInt(validCounts[i]) : 0);
+        }
+    }
+
+    private String[] splitCsv(String csv) {
+        if (StringUtils.isBlank(csv)) {
+            return new String[0];
+        }
+        return csv.split(",");
+    }
+
+    private double parseDouble(String value) {
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
+    }
+
+    private int parseInt(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
 }

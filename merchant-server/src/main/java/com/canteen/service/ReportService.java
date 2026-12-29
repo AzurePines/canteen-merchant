@@ -5,8 +5,9 @@ import com.canteen.vo.SalesTop10ReportVO;
 import com.canteen.vo.TurnoverReportVO;
 import com.canteen.vo.UserReportVO;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 public interface ReportService {
 
@@ -41,4 +42,13 @@ public interface ReportService {
      * @return
      */
     SalesTop10ReportVO getSalesTop10(LocalDate begin, LocalDate end);
+
+    /**
+     * 导出营业额与订单统计报表到输出流
+     * @param begin
+     * @param end
+     * @param outputStream
+     * @return 两个 sheet：营业额统计、订单统计
+     */
+    void exportReport(LocalDate begin, LocalDate end, OutputStream outputStream) throws IOException;
 }
