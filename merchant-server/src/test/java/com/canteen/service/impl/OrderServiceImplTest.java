@@ -2,6 +2,7 @@ package com.canteen.service.impl;
 
 import com.canteen.constant.MessageConstant;
 import com.canteen.context.BaseContext;
+import com.canteen.dto.OrdersCancelDTO;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
 import com.canteen.dto.OrdersRejectionDTO;
@@ -491,6 +492,143 @@ class OrderServiceImplTest {
         dto.setRejectionReason("并发拒单");
 
         OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.rejection(dto));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
+        verify(weChatPayUtil, never()).refund(anyString(), anyString(), any(), any());
+        verify(orderMapper, never()).update(any());
+    }
+
+    @Test
+    void adminCancel_shouldCancelPaidConfirmedOrderAndRefund() throws Exception {
+        Orders order = new Orders();
+        order.setId(40L);
+        order.setNumber("N40");
+        order.setStatus(Orders.CONFIRMED);
+        order.setPayStatus(Orders.PAID);
+        when(orderMapper.getById(40L)).thenReturn(order);
+        when(orderMapper.updateStatusByIdAndStatus(40L, Orders.CONFIRMED, Orders.CANCELLED, null)).thenReturn(1);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(40L);
+        dto.setCancelReason("餐厅备货不足");
+
+        orderService.cancel(dto);
+
+        verify(orderMapper).updateStatusByIdAndStatus(40L, Orders.CONFIRMED, Orders.CANCELLED, null);
+        verify(weChatPayUtil).refund(eq("N40"), eq("N40"), any(BigDecimal.class), any(BigDecimal.class));
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).update(captor.capture());
+        Orders updated = captor.getValue();
+        assertEquals(40L, updated.getId());
+        assertEquals("餐厅备货不足", updated.getCancelReason());
+        assertNotNull(updated.getCancelTime());
+        assertEquals(Orders.REFUND, updated.getPayStatus());
+    }
+
+    @Test
+    void adminCancel_shouldCancelUnpaidDeliveringOrderWithoutRefund() throws Exception {
+        Orders order = new Orders();
+        order.setId(41L);
+        order.setNumber("N41");
+        order.setStatus(Orders.DELIVERY_IN_PROGRESS);
+        order.setPayStatus(Orders.UN_PAID);
+        when(orderMapper.getById(41L)).thenReturn(order);
+        when(orderMapper.updateStatusByIdAndStatus(41L, Orders.DELIVERY_IN_PROGRESS, Orders.CANCELLED, null)).thenReturn(1);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(41L);
+        dto.setCancelReason("顾客电话要求取消");
+
+        orderService.cancel(dto);
+
+        verify(orderMapper).updateStatusByIdAndStatus(41L, Orders.DELIVERY_IN_PROGRESS, Orders.CANCELLED, null);
+        verify(weChatPayUtil, never()).refund(anyString(), anyString(), any(), any());
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).update(captor.capture());
+        assertEquals("顾客电话要求取消", captor.getValue().getCancelReason());
+        assertNotNull(captor.getValue().getCancelTime());
+        assertEquals(null, captor.getValue().getPayStatus());
+    }
+
+    @Test
+    void adminCancel_shouldAllowToBeConfirmedOrder() throws Exception {
+        Orders order = new Orders();
+        order.setId(42L);
+        order.setNumber("N42");
+        order.setStatus(Orders.TO_BE_CONFIRMED);
+        order.setPayStatus(Orders.PAID);
+        when(orderMapper.getById(42L)).thenReturn(order);
+        when(orderMapper.updateStatusByIdAndStatus(42L, Orders.TO_BE_CONFIRMED, Orders.CANCELLED, null)).thenReturn(1);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(42L);
+        dto.setCancelReason("超时未接单");
+
+        orderService.cancel(dto);
+
+        verify(orderMapper).updateStatusByIdAndStatus(42L, Orders.TO_BE_CONFIRMED, Orders.CANCELLED, null);
+        verify(weChatPayUtil).refund(eq("N42"), eq("N42"), any(BigDecimal.class), any(BigDecimal.class));
+    }
+
+    @Test
+    void adminCancel_shouldRejectCompletedOrder() throws Exception {
+        Orders order = new Orders();
+        order.setId(43L);
+        order.setStatus(Orders.COMPLETED);
+        order.setPayStatus(Orders.PAID);
+        when(orderMapper.getById(43L)).thenReturn(order);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(43L);
+        dto.setCancelReason("测试");
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(dto));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
+        verify(orderMapper, never()).updateStatusByIdAndStatus(any(), any(), any(), any());
+        verify(orderMapper, never()).update(any());
+        verify(weChatPayUtil, never()).refund(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void adminCancel_shouldRejectPendingPaymentOrder() throws Exception {
+        Orders order = new Orders();
+        order.setId(44L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        order.setPayStatus(Orders.UN_PAID);
+        when(orderMapper.getById(44L)).thenReturn(order);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(44L);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(dto));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
+        verify(orderMapper, never()).updateStatusByIdAndStatus(any(), any(), any(), any());
+        verify(orderMapper, never()).update(any());
+    }
+
+    @Test
+    void adminCancel_shouldThrowWhenOrderNotFound() throws Exception {
+        when(orderMapper.getById(45L)).thenReturn(null);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(45L);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(dto));
+
+        assertEquals(MessageConstant.ORDER_NOT_FOUND, ex.getMessage());
+        verify(orderMapper, never()).update(any());
+        verify(weChatPayUtil, never()).refund(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void adminCancel_shouldThrowWhenConditionalUpdateAffectedZeroRows() throws Exception {
+        Orders order = new Orders();
+        order.setId(46L);
+        order.setStatus(Orders.CONFIRMED);
+        order.setPayStatus(Orders.PAID);
+        when(orderMapper.getById(46L)).thenReturn(order);
+        when(orderMapper.updateStatusByIdAndStatus(46L, Orders.CONFIRMED, Orders.CANCELLED, null)).thenReturn(0);
+        OrdersCancelDTO dto = new OrdersCancelDTO();
+        dto.setId(46L);
+        dto.setCancelReason("并发取消");
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(dto));
 
         assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
         verify(weChatPayUtil, never()).refund(anyString(), anyString(), any(), any());
