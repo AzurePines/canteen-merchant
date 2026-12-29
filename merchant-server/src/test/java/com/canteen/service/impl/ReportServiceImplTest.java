@@ -8,6 +8,9 @@ import com.canteen.mapper.UserMapper;
 import com.canteen.vo.OrderReportVO;
 import com.canteen.vo.TurnoverReportVO;
 import com.canteen.vo.UserReportVO;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -15,6 +18,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -112,5 +117,69 @@ class ReportServiceImplTest {
         assertEquals(LocalDateTime.of(begin, LocalTime.MIN), mapCaptor.getValue().get("end"));
         verify(userMapper, times(1)).countNewUserByDay(any(), any());
         verifyNoMoreInteractions(userMapper);
+    }
+
+    @Test
+    void exportReport_shouldWriteTurnoverAndOrderSheets() throws Exception {
+        LocalDate begin = LocalDate.of(2026, 12, 1);
+        LocalDate end = LocalDate.of(2026, 12, 2);
+        DailyOrderStatDTO day1 = new DailyOrderStatDTO();
+        day1.setStatDate("2026-12-01");
+        day1.setTotalCount(4);
+        day1.setValidOrderCount(3);
+        day1.setTurnover(100.5);
+        DailyOrderStatDTO day2 = new DailyOrderStatDTO();
+        day2.setStatDate("2026-12-02");
+        day2.setTotalCount(1);
+        day2.setValidOrderCount(0);
+        day2.setTurnover(0.0);
+        when(orderMapper.statsByDay(any(), any(), eq(Orders.COMPLETED)))
+                .thenReturn(Arrays.asList(day1, day2));
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        reportService.exportReport(begin, end, out);
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertEquals(2, workbook.getNumberOfSheets());
+            Sheet turnoverSheet = workbook.getSheet("营业额统计");
+            assertEquals("日期", turnoverSheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("营业额", turnoverSheet.getRow(0).getCell(1).getStringCellValue());
+            assertEquals("2026-12-01", turnoverSheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals(100.5, turnoverSheet.getRow(1).getCell(1).getNumericCellValue());
+            assertEquals("2026-12-02", turnoverSheet.getRow(2).getCell(0).getStringCellValue());
+            assertEquals(0.0, turnoverSheet.getRow(2).getCell(1).getNumericCellValue());
+
+            Sheet orderSheet = workbook.getSheet("订单统计");
+            assertEquals("订单总数", orderSheet.getRow(0).getCell(1).getStringCellValue());
+            assertEquals("有效订单数", orderSheet.getRow(0).getCell(2).getStringCellValue());
+            Row firstRow = orderSheet.getRow(1);
+            assertEquals("2026-12-01", firstRow.getCell(0).getStringCellValue());
+            assertEquals(4, (int) firstRow.getCell(1).getNumericCellValue());
+            assertEquals(3, (int) firstRow.getCell(2).getNumericCellValue());
+            assertEquals(1, (int) orderSheet.getRow(2).getCell(1).getNumericCellValue());
+            assertEquals(0, (int) orderSheet.getRow(2).getCell(2).getNumericCellValue());
+        }
+        verify(orderMapper, times(2)).statsByDay(any(), any(), eq(Orders.COMPLETED));
+    }
+
+    @Test
+    void exportReport_shouldFillZeroWhenNoStatData() throws Exception {
+        LocalDate begin = LocalDate.of(2026, 12, 1);
+        LocalDate end = LocalDate.of(2026, 12, 2);
+        when(orderMapper.statsByDay(any(), any(), eq(Orders.COMPLETED)))
+                .thenReturn(Collections.emptyList());
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        reportService.exportReport(begin, end, out);
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            Sheet turnoverSheet = workbook.getSheet("营业额统计");
+            assertEquals("2026-12-01", turnoverSheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals(0.0, turnoverSheet.getRow(1).getCell(1).getNumericCellValue());
+            assertEquals("2026-12-02", turnoverSheet.getRow(2).getCell(0).getStringCellValue());
+            Sheet orderSheet = workbook.getSheet("订单统计");
+            assertEquals(0, (int) orderSheet.getRow(1).getCell(1).getNumericCellValue());
+            assertEquals(0, (int) orderSheet.getRow(2).getCell(2).getNumericCellValue());
+        }
     }
 }
