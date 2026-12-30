@@ -32,6 +32,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -40,6 +42,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,6 +53,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -74,6 +78,8 @@ class OrderServiceImplTest {
     private RedisTemplate redisTemplate;
     @Mock
     private ValueOperations valueOperations;
+    @Mock
+    private Executor orderPushExecutor;
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -82,6 +88,9 @@ class OrderServiceImplTest {
     void tearDown() {
         PageHelper.clearPage();
         BaseContext.removeCurrentId();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
@@ -251,6 +260,10 @@ class OrderServiceImplTest {
         when(orderMapper.getByNumber("N1")).thenReturn(order);
         when(orderMapper.updatePaidByNumber(eq("N1"), eq(Orders.TO_BE_CONFIRMED), eq(Orders.PAID), any(LocalDateTime.class)))
                 .thenReturn(1);
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(orderPushExecutor).execute(any(Runnable.class));
 
         orderService.paySuccess("N1");
 
@@ -298,7 +311,65 @@ class OrderServiceImplTest {
 
         orderService.paySuccess("N2");
 
+        verify(orderPushExecutor, never()).execute(any(Runnable.class));
         verify(webSocketServer, never()).sendToAllClient(anyString());
+    }
+
+    @Test
+    void paySuccess_shouldPushAsynchronouslyAfterTransactionCommit() {
+        Orders order = new Orders();
+        order.setId(9L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        order.setPayStatus(Orders.UN_PAID);
+        when(orderMapper.getByNumber("N3")).thenReturn(order);
+        when(orderMapper.updatePaidByNumber(eq("N3"), any(), any(), any(LocalDateTime.class))).thenReturn(1);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            orderService.paySuccess("N3");
+
+            // 事务尚未提交时不推送
+            verify(orderPushExecutor, never()).execute(any(Runnable.class));
+            verify(webSocketServer, never()).sendToAllClient(anyString());
+
+            List<TransactionSynchronization> synchronizations = TransactionSynchronizationManager.getSynchronizations();
+            assertEquals(1, synchronizations.size());
+            synchronizations.forEach(TransactionSynchronization::afterCommit);
+
+            ArgumentCaptor<Runnable> taskCaptor = ArgumentCaptor.forClass(Runnable.class);
+            verify(orderPushExecutor).execute(taskCaptor.capture());
+            verify(webSocketServer, never()).sendToAllClient(anyString());
+
+            taskCaptor.getValue().run();
+
+            ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
+            verify(webSocketServer).sendToAllClient(messageCaptor.capture());
+            String json = messageCaptor.getValue();
+            assertTrue(json.contains("\"type\":1"));
+            assertTrue(json.contains("\"orderId\":9"));
+            assertTrue(json.contains("N3"));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void paySuccess_shouldSwallowPushFailureAfterCommit() {
+        Orders order = new Orders();
+        order.setId(10L);
+        order.setStatus(Orders.PENDING_PAYMENT);
+        order.setPayStatus(Orders.UN_PAID);
+        when(orderMapper.getByNumber("N4")).thenReturn(order);
+        when(orderMapper.updatePaidByNumber(eq("N4"), any(), any(), any(LocalDateTime.class))).thenReturn(1);
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(orderPushExecutor).execute(any(Runnable.class));
+        org.mockito.Mockito.doThrow(new RuntimeException("连接已断开"))
+                .when(webSocketServer).sendToAllClient(anyString());
+
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> orderService.paySuccess("N4"));
+
+        verify(webSocketServer).sendToAllClient(anyString());
     }
 
     @Test
