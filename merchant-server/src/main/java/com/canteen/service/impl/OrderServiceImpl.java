@@ -27,12 +27,16 @@ import com.canteen.vo.OrderStatisticsVO;
 import com.canteen.vo.OrderSubmitVO;
 import com.canteen.vo.OrderVO;
 import com.canteen.websocket.WebSocketServer;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
@@ -44,11 +48,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 public class OrderServiceImpl implements OrderService {
 
     private static final String ORDER_SUBMIT_KEY_PREFIX = "order:submit:";
@@ -72,6 +78,9 @@ public class OrderServiceImpl implements OrderService {
     private WebSocketServer webSocketServer;
     @Autowired
     private RedisTemplate redisTemplate;
+    @Autowired
+    @Qualifier("orderPushExecutor")
+    private Executor orderPushExecutor;
     /**
      * 用户下单
      * @param ordersSubmitDTO
@@ -520,7 +529,24 @@ public class OrderServiceImpl implements OrderService {
         map.put("orderId",ordersDB.getId());
         map.put("content","订单号" + outTradeNo);
         String json = JSON.toJSONString(map);
-        webSocketServer.sendToAllClient(json);
+        Runnable pushTask = () -> {
+            try {
+                webSocketServer.sendToAllClient(json);
+            } catch (Exception e) {
+                log.warn("订单支付成功消息推送失败，订单号：{}，原因：{}", outTradeNo, e.getMessage());
+            }
+        };
+        // 推送放到事务提交后异步执行，避免事务回滚后仍通知前端或推送阻塞事务提交
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    orderPushExecutor.execute(pushTask);
+                }
+            });
+        } else {
+            orderPushExecutor.execute(pushTask);
+        }
     }
 
     /**
