@@ -1,6 +1,7 @@
 package com.canteen.interceptor;
 
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -32,10 +33,11 @@ public class RequestCostInterceptor implements HandlerInterceptor {
         long cost = System.currentTimeMillis() - (Long) startTime;
         String method = request.getMethod();
         String uri = request.getRequestURI();
+        String traceId = MDC.get(TraceIdInterceptor.TRACE_ID);
         if (cost > SLOW_THRESHOLD_MS) {
-            log.warn("慢请求：{} {} 耗时 {}ms", method, uri, cost);
+            log.warn("慢请求：{} {} 耗时 {}ms traceId={}", method, uri, cost, traceId);
         } else {
-            log.info("请求完成：{} {} 耗时 {}ms", method, uri, cost);
+            log.info("请求完成：{} {} 耗时 {}ms traceId={}", method, uri, cost, traceId);
         }
     }
 }

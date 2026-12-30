@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.canteen.interceptor.JwtTokenAdminInterceptor;
 import com.canteen.interceptor.JwtTokenUserInterceptor;
 import com.canteen.interceptor.RequestCostInterceptor;
+import com.canteen.interceptor.TraceIdInterceptor;
 import com.canteen.json.JacksonObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,8 @@ public class WebMvcConfiguration extends WebMvcConfigurationSupport {
     private JwtTokenUserInterceptor jwtTokenUserInterceptor;
     @Autowired
     private RequestCostInterceptor requestCostInterceptor;
+    @Autowired
+    private TraceIdInterceptor traceIdInterceptor;
 
     /**
      * 注册自定义拦截器
@@ -46,6 +49,10 @@ public class WebMvcConfiguration extends WebMvcConfigurationSupport {
      */
     protected void addInterceptors(InterceptorRegistry registry) {
         log.info("开始注册自定义拦截器...");
+        // traceId 拦截器先注册，保证耗时日志能取到 traceId；afterCompletion 按注册逆序执行，MDC 在最后清理
+        registry.addInterceptor(traceIdInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns("/doc.html", "/webjars/**", "/swagger-resources/**", "/v2/api-docs", "/favicon.ico");
         registry.addInterceptor(requestCostInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/doc.html", "/webjars/**", "/swagger-resources/**", "/v2/api-docs", "/favicon.ico");
