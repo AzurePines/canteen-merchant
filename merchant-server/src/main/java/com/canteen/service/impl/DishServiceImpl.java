@@ -93,7 +93,7 @@ public class DishServiceImpl implements DishService {
         //查询数据库判断是否起售中
         for (Long id: ids){
             Dish dish = dishMapper.getById(id);
-            if(dish.getStatus() == 1) {
+            if(dish != null && StatusConstant.ENABLE.equals(dish.getStatus())) {
                 throw new DeletionNotAllowedException(MessageConstant.DISH_ON_SALE);
             }
         }

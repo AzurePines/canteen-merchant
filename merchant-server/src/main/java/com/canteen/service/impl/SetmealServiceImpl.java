@@ -98,12 +98,12 @@ public class SetmealServiceImpl implements SetmealService {
     @Override
     public void startOrStop(Integer status, Long id) {
         //起售套餐时，判断套餐内是否有停售菜品，有停售菜品提示"套餐内包含未启售菜品，无法启售"
-        if(status == StatusConstant.ENABLE){
+        if(StatusConstant.ENABLE.equals(status)){
             //select a.* from dish a left join setmeal_dish b on a.id = b.dish_id where b.setmeal_id = ?
             List<Dish> dishList = dishMapper.getBySetmealId(id);
             if(dishList != null && dishList.size() > 0){
                 dishList.forEach(dish -> {
-                    if(StatusConstant.DISABLE == dish.getStatus()){
+                    if(StatusConstant.DISABLE.equals(dish.getStatus())){
                         throw new SetmealEnableFailedException(MessageConstant.SETMEAL_ENABLE_FAILED);
                     }
                 });
@@ -159,7 +159,7 @@ public class SetmealServiceImpl implements SetmealService {
         //根据数组里面的id属性循环遍历获取套餐
         ids.forEach(id -> {
             Setmeal setmeal = setmealMapper.getById(id);
-            if(StatusConstant.ENABLE == setmeal.getStatus()){
+            if(StatusConstant.ENABLE.equals(setmeal.getStatus())){
                 //起售中的套餐不能删除
                 throw new DeletionNotAllowedException(MessageConstant.SETMEAL_ON_SALE);
             }
