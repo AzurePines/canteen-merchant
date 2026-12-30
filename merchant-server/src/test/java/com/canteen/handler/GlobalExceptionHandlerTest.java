@@ -2,6 +2,7 @@ package com.canteen.handler;
 
 import com.canteen.result.Result;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -51,6 +52,41 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(0, result.getCode());
         assertEquals("用户名不能为空", result.getMsg());
+    }
+
+    @Test
+    void shouldTellUsernameDuplicateFriendly() {
+        Result result = handler.exceptionHandler(new DuplicateKeyException(
+                "Duplicate entry 'zhangsan' for key 'employee.idx_username'"));
+
+        assertEquals(0, result.getCode());
+        assertEquals("zhangsan账号已存在", result.getMsg());
+    }
+
+    @Test
+    void shouldTellNameDuplicateFriendly() {
+        Result result = handler.exceptionHandler(new DuplicateKeyException(
+                "Duplicate entry '宫保鸡丁' for key 'dish.idx_dish_name'"));
+
+        assertEquals(0, result.getCode());
+        assertEquals("宫保鸡丁名称已存在", result.getMsg());
+    }
+
+    @Test
+    void shouldReturnGenericMessageForUnknownDuplicateKey() {
+        Result result = handler.exceptionHandler(new DuplicateKeyException(
+                "Duplicate entry '1-2' for key 'PRIMARY'"));
+
+        assertEquals(0, result.getCode());
+        assertEquals("数据已存在，请勿重复提交", result.getMsg());
+    }
+
+    @Test
+    void shouldReturnGenericMessageWhenDuplicateMessageUnparseable() {
+        Result result = handler.exceptionHandler(new DuplicateKeyException("duplicate key value violates constraint"));
+
+        assertEquals(0, result.getCode());
+        assertEquals("数据已存在，请勿重复提交", result.getMsg());
     }
 
     @Test
