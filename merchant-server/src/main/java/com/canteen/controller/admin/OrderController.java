@@ -1,5 +1,6 @@
 package com.canteen.controller.admin;
 
+import com.canteen.annotation.OperationLog;
 import com.canteen.dto.OrdersCancelDTO;
 import com.canteen.dto.OrdersConfirmDTO;
 import com.canteen.dto.OrdersPageQueryDTO;
@@ -65,6 +66,7 @@ public class OrderController {
      */
     @PutMapping("/confirm")
     @ApiOperation("接单")
+    @OperationLog("接单")
     public Result confirm(@RequestBody OrdersConfirmDTO ordersConfirmDTO) {
         log.info("订单接单：{}", ordersConfirmDTO);
         orderService.confirm(ordersConfirmDTO);
@@ -79,6 +81,7 @@ public class OrderController {
      */
     @PutMapping("/delivery/{id}")
     @ApiOperation("派送订单")
+    @OperationLog("派送订单")
     public Result delivery(@PathVariable("id") Long id) {
         log.info("订单派送：{}", id);
         orderService.delivery(id);
@@ -93,6 +96,7 @@ public class OrderController {
      */
     @PutMapping("/complete/{id}")
     @ApiOperation("完成订单")
+    @OperationLog("完成订单")
     public Result complete(@PathVariable("id") Long id) {
         log.info("订单完成：{}", id);
         orderService.complete(id);
@@ -107,6 +111,7 @@ public class OrderController {
      */
     @PutMapping("/rejection")
     @ApiOperation("拒单")
+    @OperationLog("拒单")
     public Result rejection(@RequestBody OrdersRejectionDTO ordersRejectionDTO) throws Exception {
         log.info("订单拒单：{}", ordersRejectionDTO);
         orderService.rejection(ordersRejectionDTO);
@@ -121,6 +126,7 @@ public class OrderController {
      */
     @PutMapping("/cancel")
     @ApiOperation("取消订单")
+    @OperationLog("取消订单")
     public Result cancel(@RequestBody OrdersCancelDTO ordersCancelDTO) throws Exception {
         log.info("订单取消：{}", ordersCancelDTO);
         orderService.cancel(ordersCancelDTO);

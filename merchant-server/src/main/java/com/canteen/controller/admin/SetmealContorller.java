@@ -1,5 +1,6 @@
 package com.canteen.controller.admin;
 
+import com.canteen.annotation.OperationLog;
 import com.canteen.dto.SetmealDTO;
 import com.canteen.dto.SetmealPageQueryDTO;
 import com.canteen.mapper.SetmealMapper;
@@ -34,6 +35,7 @@ public class SetmealContorller {
      */
     @PutMapping()
     @ApiOperation("修改套餐")
+    @OperationLog("修改套餐")
     public Result uodateSetmeal(@Valid @RequestBody SetmealDTO setmealDTO) {
         setmealService.update(setmealDTO);
         return Result.success();
@@ -46,6 +48,7 @@ public class SetmealContorller {
      */
     @PostMapping()
     @ApiOperation("新增套餐")
+    @OperationLog("新增套餐")
     public Result addSetmeal(@Valid @RequestBody SetmealDTO setmealDTO) {
         log.info("新增菜品:{}",setmealDTO);
         setmealService.saveSetmeal(setmealDTO);
@@ -60,6 +63,7 @@ public class SetmealContorller {
      */
     @PostMapping("/status/{status}")
     @ApiOperation("套餐起售、停售")
+    @OperationLog("套餐起售停售")
     public Result updateStatus(@PathVariable Integer status,Long id) {
         log.info("套餐起售、停售:{}",status,id);
         setmealService.startOrStop(status,id);
@@ -97,6 +101,7 @@ public class SetmealContorller {
      */
     @DeleteMapping()
     @ApiOperation("批量删除操作")
+    @OperationLog("批量删除套餐")
     public Result delete(@RequestParam List<Long> ids) {
         setmealService.deleteBatch(ids);
         return Result.success();

@@ -1,5 +1,6 @@
 package com.canteen.controller.admin;
 
+import com.canteen.annotation.OperationLog;
 import com.canteen.dto.DishDTO;
 import com.canteen.dto.DishPageQueryDTO;
 
@@ -31,6 +32,7 @@ public class DishController {
      */
     @PostMapping()
     @ApiOperation("新增菜品")
+    @OperationLog("新增菜品")
     public Result add(@Valid @RequestBody DishDTO dishDTO) {
         log.info("新增菜品{}",dishDTO);
         dishService.saveWithFlavor(dishDTO);
@@ -58,6 +60,7 @@ public class DishController {
      */
     @DeleteMapping()
     @ApiOperation("菜品批量删除")
+    @OperationLog("批量删除菜品")
     public Result delete(@RequestParam List<Long> ids) {
         log.info("菜品批量删除:{}",ids);
         dishService.deleteBatch(ids);
@@ -86,6 +89,7 @@ public class DishController {
      */
     @PutMapping()
     @ApiOperation("修改菜品")
+    @OperationLog("修改菜品")
     public Result update(@Valid @RequestBody DishDTO dishDTO) {
         dishService.updateWithFlavor(dishDTO);
         //删除所有redis缓存
@@ -114,6 +118,7 @@ public class DishController {
      */
     @PostMapping("/status/{status}")
     @ApiOperation("菜品起售、停售")
+    @OperationLog("菜品起售停售")
     public Result updateStatus(@PathVariable Integer status,Long id) {
         log.info("菜品起售、停售: {}",status,id);
         dishService.startOrStop(status,id);

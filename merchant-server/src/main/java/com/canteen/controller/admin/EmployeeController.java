@@ -1,5 +1,6 @@
 package com.canteen.controller.admin;
 
+import com.canteen.annotation.OperationLog;
 import com.canteen.constant.JwtClaimsConstant;
 import com.canteen.dto.*;
 import com.canteen.entity.Employee;
@@ -86,6 +87,7 @@ public class EmployeeController {
      */
     @PostMapping
     @ApiOperation(value = "新增员工")
+    @OperationLog("新增员工")
     public Result save(@Valid @RequestBody EmployeeDTO employeeDTO) {
         log.info("新增员工信息{}", employeeDTO);
         employeeService.save(employeeDTO);
@@ -112,6 +114,7 @@ public class EmployeeController {
      */
     @PostMapping("/status/{status}")
     @ApiOperation("启用禁用员工账号")
+    @OperationLog("启用或禁用员工账号")
     public Result startOrStop(@PathVariable Integer status,Long id) {
         employeeService.startOrStop(status,id);
         return Result.success();
@@ -136,6 +139,7 @@ public class EmployeeController {
      */
     @PutMapping
     @ApiOperation("编辑员工信息")
+    @OperationLog("编辑员工信息")
     public Result update(@Valid @RequestBody EmployeeDTO employeeDTO) {
         employeeService.update(employeeDTO);
         return Result.success();
@@ -148,6 +152,7 @@ public class EmployeeController {
      */
     @PutMapping("/editPassword")
     @ApiOperation("修改员工密码")
+    @OperationLog("修改员工密码")
     public Result editPassword(@RequestBody PasswordEditDTO passwordEditDTO){
         //修改员工密码
         employeeService.editPassword(passwordEditDTO);
