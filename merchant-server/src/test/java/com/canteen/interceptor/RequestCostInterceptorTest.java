@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -35,6 +36,7 @@ class RequestCostInterceptorTest {
     void tearDown() {
         logger.detachAppender(appender);
         appender.stop();
+        MDC.clear();
     }
 
     @Test
@@ -73,6 +75,21 @@ class RequestCostInterceptorTest {
         assertEquals(Level.WARN, event.getLevel());
         assertTrue(event.getFormattedMessage().contains("慢请求"));
         assertTrue(event.getFormattedMessage().contains("POST /admin/order/confirm"));
+    }
+
+    @Test
+    void afterCompletion_shouldIncludeTraceIdInSlowLog() throws Exception {
+        MDC.put(TraceIdInterceptor.TRACE_ID, "trace-abc");
+        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/admin/order/cancel");
+        request.setAttribute(START_TIME_ATTRIBUTE, System.currentTimeMillis() - 800L);
+
+        interceptor.afterCompletion(request, new MockHttpServletResponse(), new Object(), null);
+
+        assertEquals(1, appender.list.size());
+        ILoggingEvent event = appender.list.get(0);
+        assertEquals(Level.WARN, event.getLevel());
+        assertTrue(event.getFormattedMessage().contains("慢请求"));
+        assertTrue(event.getFormattedMessage().contains("traceId=trace-abc"));
     }
 
     @Test
