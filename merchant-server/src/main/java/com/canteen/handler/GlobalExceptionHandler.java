@@ -4,6 +4,7 @@ import com.canteen.constant.MessageConstant;
 import com.canteen.exception.BaseException;
 import com.canteen.result.Result;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -13,6 +14,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.sql.SQLIntegrityConstraintViolationException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 全局异常处理器，处理项目中抛出的业务异常
@@ -20,6 +23,9 @@ import java.sql.SQLIntegrityConstraintViolationException;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+    private static final Pattern DUPLICATE_ENTRY_PATTERN =
+            Pattern.compile("Duplicate entry '([^']*)' for key '([^']*)'");
 
     /**
      * 捕获业务异常
@@ -49,6 +55,34 @@ public class GlobalExceptionHandler {
             return Result.error(MessageConstant.UNKNOWN_ERROR);
         }
 
+    }
+
+    /**
+     * Spring 唯一键冲突异常，解析重复键值给出友好提示
+     */
+    @ExceptionHandler
+    public Result exceptionHandler(DuplicateKeyException ex){
+        log.warn("唯一约束冲突：{}", ex.getMessage());
+        return Result.error(parseDuplicateKeyMessage(ex.getMessage()));
+    }
+
+    private String parseDuplicateKeyMessage(String message){
+        if (message == null) {
+            return "数据已存在，请勿重复提交";
+        }
+        Matcher matcher = DUPLICATE_ENTRY_PATTERN.matcher(message);
+        if (!matcher.find()) {
+            return "数据已存在，请勿重复提交";
+        }
+        String value = matcher.group(1);
+        String key = matcher.group(2);
+        if (key.contains("username")) {
+            return value + "账号已存在";
+        }
+        if (key.contains("name")) {
+            return value + "名称已存在";
+        }
+        return "数据已存在，请勿重复提交";
     }
 
     /**
