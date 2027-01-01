@@ -225,4 +225,46 @@ class DishServiceImplTest {
         inOrder.verify(dishFlavorsMapper).deleteByDishId(30L);
         inOrder.verify(dishFlavorsMapper).insertBatch(Collections.singletonList(flavor));
     }
+
+    @Test
+    void saveWithFlavor_shouldSkipInsertWhenFlavorsNull() {
+        DishDTO dto = new DishDTO();
+        dto.setName("清炒时蔬");
+        dto.setCategoryId(2L);
+        dto.setFlavors(null);
+
+        dishService.saveWithFlavor(dto);
+
+        verify(dishMapper).insert(any(Dish.class));
+        verify(dishFlavorsMapper, never()).insertBatch(anyList());
+    }
+
+    @Test
+    void saveWithFlavor_shouldSkipInsertWhenFlavorsEmpty() {
+        DishDTO dto = new DishDTO();
+        dto.setName("白米饭");
+        dto.setCategoryId(2L);
+        dto.setFlavors(Collections.emptyList());
+
+        dishService.saveWithFlavor(dto);
+
+        verify(dishMapper).insert(any(Dish.class));
+        verify(dishFlavorsMapper, never()).insertBatch(anyList());
+    }
+
+    @Test
+    void updateWithFlavor_shouldStillDeleteOldFlavorsWhenNewFlavorsEmpty() {
+        DishDTO dto = new DishDTO();
+        dto.setId(31L);
+        dto.setCategoryId(2L);
+        dto.setFlavors(Collections.emptyList());
+        when(dishMapper.getById(31L)).thenReturn(Dish.builder().id(31L).categoryId(2L).build());
+
+        dishService.updateWithFlavor(dto);
+
+        verify(dishMapper).updateWithFlavor(any(Dish.class));
+        verify(dishFlavorsMapper).deleteByDishId(31L);
+        verify(dishFlavorsMapper, never()).insertBatch(anyList());
+        verify(redisTemplate).delete("dish_2");
+    }
 }
