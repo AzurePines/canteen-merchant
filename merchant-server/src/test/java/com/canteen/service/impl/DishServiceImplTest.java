@@ -4,12 +4,15 @@ import com.canteen.constant.MessageConstant;
 import com.canteen.constant.StatusConstant;
 import com.canteen.dto.DishDTO;
 import com.canteen.entity.Dish;
+import com.canteen.entity.DishFlavor;
 import com.canteen.exception.DeletionNotAllowedException;
 import com.canteen.mapper.DishFlavorsMapper;
 import com.canteen.mapper.DishMapper;
 import com.canteen.mapper.SetmealDishMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -174,5 +179,50 @@ class DishServiceImplTest {
         dishService.startOrStop(StatusConstant.ENABLE, 22L);
 
         verify(redisTemplate, never()).delete(anyString());
+    }
+
+    @Test
+    void saveWithFlavor_shouldBackfillDishIdAndInsertFlavors() {
+        DishDTO dto = new DishDTO();
+        dto.setName("宫保鸡丁");
+        dto.setCategoryId(1L);
+        DishFlavor spicy = DishFlavor.builder().name("辣度").value("[\"不辣\",\"微辣\"]").build();
+        DishFlavor salty = DishFlavor.builder().name("咸度").value("[\"少盐\",\"正常\"]").build();
+        dto.setFlavors(java.util.Arrays.asList(spicy, salty));
+        doAnswer(invocation -> {
+            Dish dish = invocation.getArgument(0);
+            dish.setId(100L);
+            return null;
+        }).when(dishMapper).insert(any(Dish.class));
+
+        dishService.saveWithFlavor(dto);
+
+        ArgumentCaptor<Dish> dishCaptor = ArgumentCaptor.forClass(Dish.class);
+        verify(dishMapper).insert(dishCaptor.capture());
+        assertEquals("宫保鸡丁", dishCaptor.getValue().getName());
+        assertEquals(Long.valueOf(100L), spicy.getDishId());
+        assertEquals(Long.valueOf(100L), salty.getDishId());
+        ArgumentCaptor<List> flavorCaptor = ArgumentCaptor.forClass(List.class);
+        verify(dishFlavorsMapper).insertBatch(flavorCaptor.capture());
+        assertEquals(2, flavorCaptor.getValue().size());
+        verify(redisTemplate, never()).delete(anyString());
+    }
+
+    @Test
+    void updateWithFlavor_shouldDeleteOldFlavorsThenInsertNewOnes() {
+        DishDTO dto = new DishDTO();
+        dto.setId(30L);
+        dto.setCategoryId(1L);
+        DishFlavor flavor = DishFlavor.builder().name("温度").value("[\"热\",\"常温\"]").build();
+        dto.setFlavors(Collections.singletonList(flavor));
+        when(dishMapper.getById(30L)).thenReturn(Dish.builder().id(30L).categoryId(1L).build());
+
+        dishService.updateWithFlavor(dto);
+
+        assertEquals(Long.valueOf(30L), flavor.getDishId());
+        InOrder inOrder = inOrder(dishMapper, dishFlavorsMapper);
+        inOrder.verify(dishMapper).updateWithFlavor(any(Dish.class));
+        inOrder.verify(dishFlavorsMapper).deleteByDishId(30L);
+        inOrder.verify(dishFlavorsMapper).insertBatch(Collections.singletonList(flavor));
     }
 }
