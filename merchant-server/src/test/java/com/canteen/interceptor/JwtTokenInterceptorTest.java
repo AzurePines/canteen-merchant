@@ -3,6 +3,7 @@ package com.canteen.interceptor;
 import com.canteen.constant.JwtClaimsConstant;
 import com.canteen.context.BaseContext;
 import com.canteen.properties.JwtProperties;
+import com.canteen.service.TokenBlacklistService;
 import com.canteen.utils.JwtUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * 管理端与用户端拦截器的令牌校验和上下文清理测试
@@ -40,10 +42,13 @@ class JwtTokenInterceptorTest {
         properties.setUserSecretKey(USER_SECRET);
         properties.setUserTokenName("authentication");
 
+        TokenBlacklistService tokenBlacklistService = mock(TokenBlacklistService.class);
         adminInterceptor = new JwtTokenAdminInterceptor();
         ReflectionTestUtils.setField(adminInterceptor, "jwtProperties", properties);
+        ReflectionTestUtils.setField(adminInterceptor, "tokenBlacklistService", tokenBlacklistService);
         userInterceptor = new JwtTokenUserInterceptor();
         ReflectionTestUtils.setField(userInterceptor, "jwtProperties", properties);
+        ReflectionTestUtils.setField(userInterceptor, "tokenBlacklistService", tokenBlacklistService);
 
         handlerMethod = new HandlerMethod(new Object(), Object.class.getMethod("toString"));
         BaseContext.removeCurrentId();
