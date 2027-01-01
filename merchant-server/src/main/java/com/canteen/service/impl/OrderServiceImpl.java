@@ -135,7 +135,8 @@ public class OrderServiceImpl implements OrderService {
         //订单号：时间戳 + 自增序列 + 用户id，避免同毫秒并发下单撞号
         orders.setNumber(generateOrderNumber(userId));
         orders.setPhone(addressBook.getPhone());
-        orders.setPayStatus(Orders.PENDING_PAYMENT);
+        // 新订单支付状态为未支付（0），不能与订单状态常量混用
+        orders.setPayStatus(Orders.UN_PAID);
         //收货人
         orders.setConsignee(addressBook.getConsignee());
         //向数据库中插入数据，获取订单主键
