@@ -610,7 +610,7 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void cancel_shouldRejectCompletedOrder() {
+    void cancel_shouldRejectCompletedOrder() throws Exception {
         BaseContext.setCurrentId(1L);
         Orders order = new Orders();
         order.setId(25L);
