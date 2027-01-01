@@ -14,6 +14,7 @@ import com.canteen.exception.PasswordErrorException;
 import com.canteen.mapper.EmployeeMapper;
 import com.canteen.result.PageResult;
 import com.canteen.service.EmployeeService;
+import com.canteen.utils.PageParamUtil;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -120,7 +121,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     public PageResult pageQuery(EmployeePageQueryDTO employeePageQueryDTO) {
         //开始分页
-        PageHelper.startPage(employeePageQueryDTO.getPage(),employeePageQueryDTO.getPageSize());
+        PageHelper.startPage(PageParamUtil.normalizePage(employeePageQueryDTO.getPage()),
+                PageParamUtil.normalizePageSize(employeePageQueryDTO.getPageSize()));
         Page<Employee> page = employeeMapper.pageQuery(employeePageQueryDTO);
         long total = page.getTotal();
         List<Employee> records = page.getResult();

@@ -15,6 +15,7 @@ import com.canteen.mapper.SetmealDishMapper;
 import com.canteen.result.PageResult;
 
 import com.canteen.service.DishService;
+import com.canteen.utils.PageParamUtil;
 import com.canteen.vo.DishVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -78,7 +79,8 @@ public class DishServiceImpl implements DishService {
     @Override
     public PageResult pageQuery(DishPageQueryDTO dishPageQueryDTO) {
         //获取分页参数
-        PageHelper.startPage(dishPageQueryDTO.getPage(),dishPageQueryDTO.getPageSize());
+        PageHelper.startPage(PageParamUtil.normalizePage(dishPageQueryDTO.getPage()),
+                PageParamUtil.normalizePageSize(dishPageQueryDTO.getPageSize()));
         Page<DishVO> page = dishMapper.pageQuery(dishPageQueryDTO);
         return new PageResult(page.getTotal(),page.getResult());
     }

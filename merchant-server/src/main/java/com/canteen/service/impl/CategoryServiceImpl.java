@@ -13,6 +13,7 @@ import com.canteen.mapper.DishMapper;
 import com.canteen.mapper.SetmealMapper;
 import com.canteen.result.PageResult;
 import com.canteen.service.CategoryService;
+import com.canteen.utils.PageParamUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,7 +63,8 @@ public class CategoryServiceImpl implements CategoryService {
      * @return
      */
     public PageResult pageQuery(CategoryPageQueryDTO categoryPageQueryDTO) {
-        PageHelper.startPage(categoryPageQueryDTO.getPage(),categoryPageQueryDTO.getPageSize());
+        PageHelper.startPage(PageParamUtil.normalizePage(categoryPageQueryDTO.getPage()),
+                PageParamUtil.normalizePageSize(categoryPageQueryDTO.getPageSize()));
         //下一条sql进行分页，自动加入limit关键字分页
         Page<Category> page = categoryMapper.pageQuery(categoryPageQueryDTO);
         return new PageResult(page.getTotal(), page.getResult());

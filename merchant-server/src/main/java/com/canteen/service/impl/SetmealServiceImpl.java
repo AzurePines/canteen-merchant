@@ -16,6 +16,7 @@ import com.canteen.mapper.SetmealDishMapper;
 import com.canteen.mapper.SetmealMapper;
 import com.canteen.result.PageResult;
 import com.canteen.service.SetmealService;
+import com.canteen.utils.PageParamUtil;
 import com.canteen.vo.DishItemVO;
 import com.canteen.vo.SetmealVO;
 import org.springframework.beans.BeanUtils;
@@ -123,8 +124,8 @@ public class SetmealServiceImpl implements SetmealService {
     @Override
     public PageResult pageQuery(SetmealPageQueryDTO setmealPageQueryDTO) {
         //获取页码和每页的个数
-        int pageNum = setmealPageQueryDTO.getPage();
-        int pageSize = setmealPageQueryDTO.getPageSize();
+        int pageNum = PageParamUtil.normalizePage(setmealPageQueryDTO.getPage());
+        int pageSize = PageParamUtil.normalizePageSize(setmealPageQueryDTO.getPageSize());
         //开始分页，将获取到的集合进行分页操作
         PageHelper.startPage(pageNum, pageSize);
         Page<SetmealVO> page = setmealMapper.pageQuery(setmealPageQueryDTO);

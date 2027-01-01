@@ -21,6 +21,7 @@ import com.canteen.result.PageResult;
 import com.canteen.result.Result;
 import com.canteen.service.OrderService;
 import com.canteen.service.ShoppingCartService;
+import com.canteen.utils.PageParamUtil;
 import com.canteen.utils.WeChatPayUtil;
 import com.canteen.vo.OrderPaymentVO;
 import com.canteen.vo.OrderStatisticsVO;
@@ -258,7 +259,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public PageResult pageQueryUser(int pageNum, int pageSize, Integer status) {
         //设置分页
-        PageHelper.startPage(pageNum,pageSize);
+        PageHelper.startPage(PageParamUtil.normalizePage(pageNum), PageParamUtil.normalizePageSize(pageSize));
         OrdersPageQueryDTO ordersPageQueryDTO = new OrdersPageQueryDTO();
         ordersPageQueryDTO.setStatus(status);
         ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
@@ -292,7 +293,8 @@ public class OrderServiceImpl implements OrderService {
      */
     @Override
     public PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
-        PageHelper.startPage(ordersPageQueryDTO.getPage(), ordersPageQueryDTO.getPageSize());
+        PageHelper.startPage(PageParamUtil.normalizePage(ordersPageQueryDTO.getPage()),
+                PageParamUtil.normalizePageSize(ordersPageQueryDTO.getPageSize()));
         Page<Orders> page = orderMapper.pageQuery(ordersPageQueryDTO);
 
         List<OrderVO> list = new ArrayList<>();
