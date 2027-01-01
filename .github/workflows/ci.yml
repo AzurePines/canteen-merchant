@@ -18,3 +18,5 @@ jobs:
           cache: maven
       - name: Compile
         run: mvn -B -DskipTests compile
+      - name: Test
+        run: mvn -B test
