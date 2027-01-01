@@ -2,8 +2,10 @@ package com.canteen.service.impl;
 
 import com.canteen.constant.MessageConstant;
 import com.canteen.constant.StatusConstant;
+import com.canteen.dto.SetmealDTO;
 import com.canteen.entity.Dish;
 import com.canteen.entity.Setmeal;
+import com.canteen.entity.SetmealDish;
 import com.canteen.exception.DeletionNotAllowedException;
 import com.canteen.exception.SetmealEnableFailedException;
 import com.canteen.mapper.DishMapper;
@@ -25,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -120,5 +123,32 @@ class SetmealServiceImplTest {
         verify(setmealMapper).deleteById(8L);
         verify(setmealDishMapper).deleteBySetmealId(7L);
         verify(setmealDishMapper).deleteBySetmealId(8L);
+    }
+
+    @Test
+    void saveSetmeal_shouldInsertMainAndBackfillSetmealIdForDishes() {
+        SetmealDTO dto = new SetmealDTO();
+        dto.setName("单人套餐");
+        dto.setCategoryId(3L);
+        SetmealDish first = SetmealDish.builder().dishId(1L).copies(1).build();
+        SetmealDish second = SetmealDish.builder().dishId(2L).copies(2).build();
+        dto.setSetmealDishes(Arrays.asList(first, second));
+        doAnswer(invocation -> {
+            Setmeal setmeal = invocation.getArgument(0);
+            setmeal.setId(50L);
+            return null;
+        }).when(setmealMapper).insert(any(Setmeal.class));
+
+        setmealService.saveSetmeal(dto);
+
+        ArgumentCaptor<Setmeal> setmealCaptor = ArgumentCaptor.forClass(Setmeal.class);
+        verify(setmealMapper).insert(setmealCaptor.capture());
+        assertEquals("单人套餐", setmealCaptor.getValue().getName());
+        assertEquals(Long.valueOf(3L), setmealCaptor.getValue().getCategoryId());
+        assertEquals(Long.valueOf(50L), first.getSetmealId());
+        assertEquals(Long.valueOf(50L), second.getSetmealId());
+        ArgumentCaptor<List> dishCaptor = ArgumentCaptor.forClass(List.class);
+        verify(setmealDishMapper).insertBatch(dishCaptor.capture());
+        assertEquals(2, dishCaptor.getValue().size());
     }
 }
