@@ -3,6 +3,7 @@ package com.canteen.interceptor;
 import com.canteen.constant.JwtClaimsConstant;
 import com.canteen.context.BaseContext;
 import com.canteen.properties.JwtProperties;
+import com.canteen.service.TokenBlacklistService;
 import com.canteen.utils.JwtUtil;
 import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,8 @@ public class JwtTokenAdminInterceptor implements HandlerInterceptor {
 
     @Autowired
     private JwtProperties jwtProperties;
+    @Autowired
+    private TokenBlacklistService tokenBlacklistService;
 
     /**
      * 校验jwt
@@ -45,6 +48,11 @@ public class JwtTokenAdminInterceptor implements HandlerInterceptor {
         //2、校验令牌
         try {
             Claims claims = JwtUtil.parseJWT(jwtProperties.getAdminSecretKey(), token);
+            //已登出的令牌直接拒绝
+            if (tokenBlacklistService.isBlacklisted(token)) {
+                response.setStatus(401);
+                return false;
+            }
             Long empId = Long.valueOf(claims.get(JwtClaimsConstant.EMP_ID).toString());
             //往线程存储空间里面存值
             BaseContext.setCurrentId(empId);

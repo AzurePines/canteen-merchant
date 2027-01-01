@@ -5,10 +5,12 @@ import com.canteen.entity.User;
 import com.canteen.properties.JwtProperties;
 import com.canteen.result.Result;
 import com.canteen.service.OrderService;
+import com.canteen.service.TokenBlacklistService;
 import com.canteen.service.UserService;
 import com.canteen.utils.JwtUtil;
 import com.canteen.vo.OrderVO;
 import com.canteen.vo.UserLoginVO;
+import io.jsonwebtoken.Claims;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +18,7 @@ import lombok.val;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import javax.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -29,6 +32,8 @@ public class UserController {
     private UserService userService;
     @Autowired
     private JwtProperties jwtProperties;
+    @Autowired
+    private TokenBlacklistService tokenBlacklistService;
     /**
      * 用户登录
      */
@@ -57,7 +62,15 @@ public class UserController {
      */
     @PostMapping("/user/logout")
     @ApiOperation("用户退出")
-    public Result<String> logout() {
+    public Result<String> logout(HttpServletRequest request) {
+        String token = request.getHeader(jwtProperties.getUserTokenName());
+        try {
+            Claims claims = JwtUtil.parseJWT(jwtProperties.getUserSecretKey(), token);
+            //按令牌剩余有效期写入黑名单
+            tokenBlacklistService.blacklist(token, claims.getExpiration());
+        } catch (Exception ex) {
+            log.warn("用户退出写入令牌黑名单失败，已忽略：{}", ex.getMessage());
+        }
         return Result.success();
     }
 }

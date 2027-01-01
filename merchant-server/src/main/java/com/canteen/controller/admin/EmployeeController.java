@@ -8,8 +8,10 @@ import com.canteen.properties.JwtProperties;
 import com.canteen.result.PageResult;
 import com.canteen.result.Result;
 import com.canteen.service.EmployeeService;
+import com.canteen.service.TokenBlacklistService;
 import com.canteen.utils.JwtUtil;
 import com.canteen.vo.EmployeeLoginVO;
+import io.jsonwebtoken.Claims;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +39,8 @@ public class EmployeeController {
     private EmployeeService employeeService;
     @Autowired
     private JwtProperties jwtProperties;
+    @Autowired
+    private TokenBlacklistService tokenBlacklistService;
 
     /**
      * 登录
@@ -76,7 +80,15 @@ public class EmployeeController {
      */
     @PostMapping("/logout")
     @ApiOperation(value = "员工退出")
-    public Result<String> logout() {
+    public Result<String> logout(HttpServletRequest request) {
+        String token = request.getHeader(jwtProperties.getAdminTokenName());
+        try {
+            Claims claims = JwtUtil.parseJWT(jwtProperties.getAdminSecretKey(), token);
+            //按令牌剩余有效期写入黑名单
+            tokenBlacklistService.blacklist(token, claims.getExpiration());
+        } catch (Exception ex) {
+            log.warn("员工退出写入令牌黑名单失败，已忽略：{}", ex.getMessage());
+        }
         return Result.success();
     }
 
