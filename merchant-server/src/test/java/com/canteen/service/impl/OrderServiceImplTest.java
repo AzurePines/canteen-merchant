@@ -591,6 +591,56 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void cancel_shouldAllowToBeConfirmedOrderAndRefund() throws Exception {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(24L);
+        order.setNumber("N24");
+        order.setUserId(1L);
+        order.setStatus(Orders.TO_BE_CONFIRMED);
+        when(orderMapper.getById(24L)).thenReturn(order);
+
+        orderService.cancel(24L);
+
+        verify(weChatPayUtil).refund(eq("N24"), eq("N24"), any(BigDecimal.class), any(BigDecimal.class));
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).update(captor.capture());
+        assertEquals(Orders.CANCELLED, captor.getValue().getStatus());
+        assertEquals(Orders.REFUND, captor.getValue().getPayStatus());
+    }
+
+    @Test
+    void cancel_shouldRejectCompletedOrder() {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(25L);
+        order.setUserId(1L);
+        order.setStatus(Orders.COMPLETED);
+        when(orderMapper.getById(25L)).thenReturn(order);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(25L));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
+        verify(orderMapper, never()).update(any());
+        verify(weChatPayUtil, never()).refund(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void cancel_shouldRejectNullStatusWithoutUnboxing() {
+        BaseContext.setCurrentId(1L);
+        Orders order = new Orders();
+        order.setId(26L);
+        order.setUserId(1L);
+        order.setStatus(null);
+        when(orderMapper.getById(26L)).thenReturn(order);
+
+        OrderBusinessException ex = assertThrows(OrderBusinessException.class, () -> orderService.cancel(26L));
+
+        assertEquals(MessageConstant.ORDER_STATUS_ERROR, ex.getMessage());
+        verify(orderMapper, never()).update(any());
+    }
+
+    @Test
     void rejection_shouldCancelUnpaidOrderAndWriteReason() throws Exception {
         Orders order = new Orders();
         order.setId(30L);
