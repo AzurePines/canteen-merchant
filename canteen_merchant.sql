@@ -256,7 +256,9 @@ CREATE TABLE `orders`  (
   `pack_amount` int NULL DEFAULT NULL COMMENT '打包费',
   `tableware_number` int NULL DEFAULT NULL COMMENT '餐具数量',
   `tableware_status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '餐具数量状态  1按餐量提供  0选择具体数量',
-  PRIMARY KEY (`id`) USING BTREE
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_orders_user_time` (`user_id`, `order_time`) USING BTREE,
+  KEY `idx_orders_status_time` (`status`, `order_time`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 16 CHARACTER SET = utf8mb3 COLLATE = utf8mb3_bin COMMENT = '订单表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
