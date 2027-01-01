@@ -144,6 +144,55 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void pageQueryUser_shouldFillOrderDishesAndDetails() {
+        BaseContext.setCurrentId(6L);
+        Orders order = new Orders();
+        order.setId(200L);
+        order.setNumber("202612260200");
+        order.setStatus(Orders.COMPLETED);
+        Page<Orders> page = new Page<>(1, 10);
+        page.setTotal(1);
+        page.add(order);
+
+        OrderDetail dish = new OrderDetail();
+        dish.setName("鱼香肉丝");
+        dish.setNumber(1);
+        OrderDetail soup = new OrderDetail();
+        soup.setName("紫菜蛋花汤");
+        soup.setNumber(2);
+        when(orderMapper.pageQuery(any(OrdersPageQueryDTO.class))).thenReturn(page);
+        when(orderDetailMapper.getById(200L)).thenReturn(Arrays.asList(dish, soup));
+
+        PageResult result = orderService.pageQueryUser(1, 10, Orders.COMPLETED);
+
+        assertEquals(1, result.getTotal());
+        List records = result.getRecords();
+        assertEquals(1, records.size());
+        OrderVO orderVO = (OrderVO) records.get(0);
+        assertEquals("202612260200", orderVO.getNumber());
+        assertEquals("鱼香肉丝*1;紫菜蛋花汤*2;", orderVO.getOrderDishes());
+        assertEquals(2, orderVO.getOrderDetailList().size());
+    }
+
+    @Test
+    void pageQueryUser_shouldSetEmptyOrderDishesWhenNoDetails() {
+        BaseContext.setCurrentId(6L);
+        Orders order = new Orders();
+        order.setId(201L);
+        Page<Orders> page = new Page<>(1, 10);
+        page.setTotal(1);
+        page.add(order);
+        when(orderMapper.pageQuery(any(OrdersPageQueryDTO.class))).thenReturn(page);
+        when(orderDetailMapper.getById(201L)).thenReturn(Collections.emptyList());
+
+        PageResult result = orderService.pageQueryUser(1, 10, null);
+
+        OrderVO orderVO = (OrderVO) result.getRecords().get(0);
+        assertEquals("", orderVO.getOrderDishes());
+        assertTrue(orderVO.getOrderDetailList().isEmpty());
+    }
+
+    @Test
     void statistics_shouldCountEveryOrderStatus() {
         when(orderMapper.countByMap(anyMap())).thenReturn(3, 2, 5);
 
