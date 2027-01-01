@@ -27,7 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @Slf4j
@@ -143,6 +145,8 @@ public class DishServiceImpl implements DishService {
     public void updateWithFlavor(DishDTO dishDTO) {
         Dish dish = new Dish();
         BeanUtils.copyProperties(dishDTO, dish);
+        //修改前先查旧分类，用于精准清理旧分类缓存
+        Dish oldDish = dishMapper.getById(dish.getId());
         //修改菜品信息
         dishMapper.updateWithFlavor(dish);
         //删除口味信息
@@ -157,7 +161,13 @@ public class DishServiceImpl implements DishService {
             //向口味表插入n条数据
             dishFlavorsMapper.insertBatch(flavors);
         }
-
+        //仅清理旧分类与新分类的菜品缓存，不影响其他分类
+        Set<Long> categoryIds = new HashSet<>();
+        if (oldDish != null) {
+            categoryIds.add(oldDish.getCategoryId());
+        }
+        categoryIds.add(dishDTO.getCategoryId());
+        categoryIds.forEach(this::clearDishCache);
     }
 
     /**
@@ -181,8 +191,13 @@ public class DishServiceImpl implements DishService {
      */
     @Override
     public void startOrStop(Integer status, Long id) {
+        Dish dishDB = dishMapper.getById(id);
         Dish dish = Dish.builder().status(status).id(id).build();
         dishMapper.updateWithFlavor(dish);
+        //起停售只影响该菜品所属分类的缓存
+        if (dishDB != null) {
+            clearDishCache(dishDB.getCategoryId());
+        }
     }
 
     /**

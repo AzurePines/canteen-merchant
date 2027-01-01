@@ -92,8 +92,6 @@ public class DishController {
     @OperationLog("修改菜品")
     public Result update(@Valid @RequestBody DishDTO dishDTO) {
         dishService.updateWithFlavor(dishDTO);
-        //删除所有redis缓存
-        dishService.clearAllDishCache();
         return Result.success();
     }
 
@@ -122,8 +120,6 @@ public class DishController {
     public Result updateStatus(@PathVariable Integer status,Long id) {
         log.info("菜品起售、停售: {}",status,id);
         dishService.startOrStop(status,id);
-        //删除所有redis缓存
-        dishService.clearAllDishCache();
         return Result.success();
     }
 }
