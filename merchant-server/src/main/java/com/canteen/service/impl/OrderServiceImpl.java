@@ -223,7 +223,10 @@ public class OrderServiceImpl implements OrderService {
         }
 
         //订单状态 1待付款 2待接单 3已接单 4派送中 5已完成 6已取消
-        if (ordersDB.getStatus() > 2) {
+        // 仅待付款、待接单状态允许用户取消，显式白名单判断，避免拆箱和魔法数字
+        Integer status = ordersDB.getStatus();
+        boolean cancellable = Orders.PENDING_PAYMENT.equals(status) || Orders.TO_BE_CONFIRMED.equals(status);
+        if (!cancellable) {
             throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
         }
 
@@ -231,7 +234,7 @@ public class OrderServiceImpl implements OrderService {
         orders.setId(ordersDB.getId());
 
         // 订单处于待接单状态下取消，需要进行退款
-        if (ordersDB.getStatus().equals(Orders.TO_BE_CONFIRMED)) {
+        if (Orders.TO_BE_CONFIRMED.equals(status)) {
             //调用微信支付退款接口
             weChatPayUtil.refund(
                     ordersDB.getNumber(), //商户订单号
