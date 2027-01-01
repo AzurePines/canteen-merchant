@@ -2,6 +2,7 @@ package com.canteen.service.impl;
 
 import com.canteen.constant.MessageConstant;
 import com.canteen.constant.StatusConstant;
+import com.canteen.dto.DishDTO;
 import com.canteen.entity.Dish;
 import com.canteen.exception.DeletionNotAllowedException;
 import com.canteen.mapper.DishFlavorsMapper;
@@ -22,7 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -102,5 +105,74 @@ class DishServiceImplTest {
         assertEquals(MessageConstant.DISH_BE_RELATED_BY_SETMEAL, ex.getMessage());
         verify(dishMapper, never()).deleteByIds(anyList());
         verify(dishFlavorsMapper, never()).deleteByDishIds(anyList());
+    }
+
+    @Test
+    void updateWithFlavor_shouldEvictOldAndNewCategoryCache() {
+        DishDTO dto = new DishDTO();
+        dto.setId(10L);
+        dto.setCategoryId(2L);
+        when(dishMapper.getById(10L)).thenReturn(Dish.builder().id(10L).categoryId(1L).build());
+
+        dishService.updateWithFlavor(dto);
+
+        verify(dishMapper).updateWithFlavor(any(Dish.class));
+        verify(redisTemplate).delete("dish_1");
+        verify(redisTemplate).delete("dish_2");
+        verify(redisTemplate, times(2)).delete(anyString());
+    }
+
+    @Test
+    void updateWithFlavor_shouldEvictOnceWhenCategoryUnchanged() {
+        DishDTO dto = new DishDTO();
+        dto.setId(11L);
+        dto.setCategoryId(3L);
+        when(dishMapper.getById(11L)).thenReturn(Dish.builder().id(11L).categoryId(3L).build());
+
+        dishService.updateWithFlavor(dto);
+
+        verify(redisTemplate, times(1)).delete("dish_3");
+        verify(redisTemplate, times(1)).delete(anyString());
+    }
+
+    @Test
+    void updateWithFlavor_shouldOnlyEvictNewCategoryWhenOldDishMissing() {
+        DishDTO dto = new DishDTO();
+        dto.setId(12L);
+        dto.setCategoryId(4L);
+        when(dishMapper.getById(12L)).thenReturn(null);
+
+        dishService.updateWithFlavor(dto);
+
+        verify(redisTemplate).delete("dish_4");
+        verify(redisTemplate, times(1)).delete(anyString());
+    }
+
+    @Test
+    void startOrStop_shouldEvictDishCategoryCache() {
+        when(dishMapper.getById(20L)).thenReturn(Dish.builder().id(20L).categoryId(5L).status(StatusConstant.ENABLE).build());
+
+        dishService.startOrStop(StatusConstant.DISABLE, 20L);
+
+        verify(dishMapper).updateWithFlavor(any(Dish.class));
+        verify(redisTemplate).delete("dish_5");
+    }
+
+    @Test
+    void startOrStop_shouldNotEvictCacheWhenDishMissing() {
+        when(dishMapper.getById(21L)).thenReturn(null);
+
+        dishService.startOrStop(StatusConstant.ENABLE, 21L);
+
+        verify(redisTemplate, never()).delete(anyString());
+    }
+
+    @Test
+    void startOrStop_shouldNotEvictCacheWhenCategoryIdIsNull() {
+        when(dishMapper.getById(22L)).thenReturn(Dish.builder().id(22L).categoryId(null).build());
+
+        dishService.startOrStop(StatusConstant.ENABLE, 22L);
+
+        verify(redisTemplate, never()).delete(anyString());
     }
 }
