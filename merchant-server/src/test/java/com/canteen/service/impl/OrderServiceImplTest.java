@@ -301,6 +301,32 @@ class OrderServiceImplTest {
     }
 
     @Test
+    void submit_shouldInitializePayStatusAsUnPaid() {
+        BaseContext.setCurrentId(7L);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent("order:submit:7", "1", 5L, TimeUnit.SECONDS)).thenReturn(true);
+        AddressBook addressBook = new AddressBook();
+        addressBook.setPhone("13900000000");
+        addressBook.setConsignee("测试用户");
+        when(addressBookMapper.getById(2L)).thenReturn(addressBook);
+        ShoppingCart cart = new ShoppingCart();
+        cart.setAmount(new BigDecimal("8.00"));
+        cart.setNumber(1);
+        when(shoppingCartMapper.list(any(ShoppingCart.class))).thenReturn(Collections.singletonList(cart));
+        OrdersSubmitDTO dto = new OrdersSubmitDTO();
+        dto.setAddressBookId(2L);
+
+        orderService.submit(dto);
+
+        ArgumentCaptor<Orders> captor = ArgumentCaptor.forClass(Orders.class);
+        verify(orderMapper).insert(captor.capture());
+        Orders saved = captor.getValue();
+        assertEquals(Orders.PENDING_PAYMENT, saved.getStatus());
+        // 修复前此处误写为 PENDING_PAYMENT(1=已支付)
+        assertEquals(Orders.UN_PAID, saved.getPayStatus());
+    }
+
+    @Test
     void paySuccess_shouldUpdateOrderAndPushMessageForFirstCallback() {
         Orders order = new Orders();
         order.setId(7L);
