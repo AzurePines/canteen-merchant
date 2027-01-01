@@ -151,4 +151,28 @@ class SetmealServiceImplTest {
         verify(setmealDishMapper).insertBatch(dishCaptor.capture());
         assertEquals(2, dishCaptor.getValue().size());
     }
+
+    @Test
+    void saveSetmeal_shouldSkipInsertBatchWhenSetmealDishesEmpty() {
+        SetmealDTO dto = new SetmealDTO();
+        dto.setName("空套餐");
+        dto.setSetmealDishes(Collections.emptyList());
+
+        setmealService.saveSetmeal(dto);
+
+        verify(setmealMapper).insert(any(Setmeal.class));
+        verify(setmealDishMapper, never()).insertBatch(anyList());
+    }
+
+    @Test
+    void saveSetmeal_shouldSkipInsertBatchWhenSetmealDishesNull() {
+        SetmealDTO dto = new SetmealDTO();
+        dto.setName("空套餐");
+        dto.setSetmealDishes(null);
+
+        setmealService.saveSetmeal(dto);
+
+        verify(setmealMapper).insert(any(Setmeal.class));
+        verify(setmealDishMapper, never()).insertBatch(anyList());
+    }
 }
