@@ -278,6 +278,7 @@ public class OrderServiceImpl implements OrderService {
                 OrderVO orderVO = new OrderVO();
                 BeanUtils.copyProperties(orders, orderVO);
                 orderVO.setOrderDetailList(orderDetails);
+                orderVO.setOrderDishes(buildOrderDishes(orderDetails));
 
                 list.add(orderVO);
             }
@@ -305,17 +306,24 @@ public class OrderServiceImpl implements OrderService {
                 List<OrderDetail> orderDetails = orderDetailMapper.getById(orders.getId());
                 orderVO.setOrderDetailList(orderDetails);
                 // 拼接成“菜品名*数量;”的格式，方便列表页直接展示
-                StringBuilder orderDishes = new StringBuilder();
-                if (orderDetails != null) {
-                    for (OrderDetail detail : orderDetails) {
-                        orderDishes.append(detail.getName()).append("*").append(detail.getNumber()).append(";");
-                    }
-                }
-                orderVO.setOrderDishes(orderDishes.toString());
+                orderVO.setOrderDishes(buildOrderDishes(orderDetails));
                 list.add(orderVO);
             }
         }
         return new PageResult(page == null ? 0 : page.getTotal(), list);
+    }
+
+    /**
+     * 拼接订单菜品信息，格式“菜品名*数量;”
+     */
+    private static String buildOrderDishes(List<OrderDetail> orderDetails) {
+        StringBuilder orderDishes = new StringBuilder();
+        if (orderDetails != null) {
+            for (OrderDetail detail : orderDetails) {
+                orderDishes.append(detail.getName()).append("*").append(detail.getNumber()).append(";");
+            }
+        }
+        return orderDishes.toString();
     }
 
     /**
